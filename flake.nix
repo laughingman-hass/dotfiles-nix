@@ -17,14 +17,7 @@
         pkgs = import nixpkgs { inherit system; };
       in
       {
-        devShell = pkgs.mkShell {
-          packages = with pkgs; [
-          ];
-
-          shellHook = ''
-            echo "loaded flake environment"
-          '';
-        };
+        devShell = (import ./shell.nix { inherit pkgs; }).default;
       }
     );
 }
