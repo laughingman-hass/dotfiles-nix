@@ -134,6 +134,33 @@ install_nix() {
     fi
 }
 
+# Function to install Homebrew idempotently
+install_homebrew() {
+    debug_log "Checking if Homebrew is already installed"
+    
+    # Check if /opt/homebrew directory exists to determine if Homebrew is installed
+    if [ -d "/opt/homebrew" ]; then
+        log "INFO" "Homebrew is already installed (/opt/homebrew directory exists), skipping installation"
+        debug_log "Homebrew installation directory found at /opt/homebrew"
+        return 0
+    fi
+    
+    log "INFO" "Installing Homebrew"
+    debug_log "Homebrew installation directory not found, proceeding with installation"
+    
+    local install_cmd="bash <(curl -fsS https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    
+    if [ "$DRY_RUN" = true ]; then
+        log "DRYMODE" "Would run: $install_cmd"
+        return 0
+    else
+        debug_log "Running Homebrew installation command"
+        # Execute the installation command using bash to support process substitution
+        bash -c "$install_cmd"
+        log "INFO" "Homebrew installation completed"
+    fi
+}
+
 # Function to add SSH public key to authorized_keys idempotently
 add_ssh_key() {
     local ssh_key="$1"
@@ -202,6 +229,8 @@ main() {
     add_ssh_key "$public_key"
     
     install_nix
+    
+    install_homebrew
     
     log "INFO" "Initialization script completed"
 }
