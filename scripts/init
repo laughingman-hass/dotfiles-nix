@@ -474,6 +474,51 @@ check_nix_daemon() {
     return 1
 }
 
+# Function to restore shell config files from Nix backups idempotently
+restore_shell_configs() {
+    local files=("bashrc" "zshrc")
+    
+    for file in "${files[@]}"; do
+        local original_file="/etc/$file"
+        local backup_file="/etc/$file.backup-before-nix"
+        
+        debug_log "Checking $file restoration status"
+        
+        # Check if backup file exists
+        if [ ! -f "$backup_file" ]; then
+            debug_log "Backup file not found: $backup_file, skipping restore"
+            continue
+        fi
+        
+        # Check if current file exists and is different from backup
+        if [ -f "$original_file" ]; then
+            # Compare files to see if restore is needed
+            set +e
+            cmp -s "$backup_file" "$original_file" >/dev/null 2>&1
+            local files_match=$?
+            set -e
+            
+            if [ $files_match -eq 0 ]; then
+                log "INFO" "$file already restored, skipping"
+                debug_log "$file matches backup, no restore needed"
+                continue
+            fi
+        fi
+        
+        log "INFO" "Restoring $file from backup"
+        debug_log "Restoring $backup_file to $original_file"
+        
+        local restore_cmd="sudo cp $backup_file $original_file"
+        
+        if [ "$DRY_RUN" = true ]; then
+            log "DRYMODE" "Would run: $restore_cmd"
+        else
+            run_system_cmd sudo cp "$backup_file" "$original_file"
+            log "INFO" "$file restored successfully"
+        fi
+    done
+}
+
 # Function to build the system using nix
 build_nix_system() {
     if [ -z "$HOSTNAME" ]; then
@@ -527,6 +572,65 @@ build_nix_system() {
         # Change to dotfiles directory and run the build
         (cd "$dotfiles_dir" && "$nix_shell_cmd" --run "$build_cmd")
         log "INFO" "Nix system build completed"
+    fi
+}
+
+# Function to change default shell to fish idempotently
+change_default_shell() {
+    local current_user=$(whoami)
+    local fish_path
+    
+    debug_log "Checking default shell for user: $current_user"
+    
+    # Dynamically find fish shell path (prefer nix-installed version)
+    set +e
+    fish_path=$(which -a fish 2>/dev/null | grep current-system | head -n1)
+    if [ -z "$fish_path" ]; then
+        # Fallback to any fish installation
+        fish_path=$(which fish 2>/dev/null)
+    fi
+    set -e
+    
+    if [ -z "$fish_path" ] || [ ! -f "$fish_path" ]; then
+        log "ERROR" "Fish shell not found. Please ensure fish is installed via nix."
+        debug_log "Fish shell path not found, skipping shell change"
+        return 1
+    fi
+    
+    debug_log "Found fish shell at: $fish_path"
+    
+    # Get current shell for the user
+    local current_shell
+    current_shell=$(dscl . -read "/Users/$current_user" UserShell 2>/dev/null | awk '{print $2}' || echo "")
+    
+    if [ -z "$current_shell" ]; then
+        # Fallback: try to get from /etc/passwd
+        set +e
+        current_shell=$(getent passwd "$current_user" 2>/dev/null | cut -d: -f7 || echo "")
+        set -e
+    fi
+    
+    debug_log "Current shell: ${current_shell:-unknown}"
+    debug_log "Target shell: $fish_path"
+    
+    # Check if shell is already set correctly (idempotent check)
+    if [ "$current_shell" = "$fish_path" ]; then
+        log "INFO" "Default shell is already set to fish, skipping"
+        debug_log "Shell already set correctly, no change needed"
+        return 0
+    fi
+    
+    log "INFO" "Changing default shell to fish for user: $current_user"
+    
+    local chsh_cmd="chsh -s $fish_path"
+    
+    if [ "$DRY_RUN" = true ]; then
+        log "DRYMODE" "Would run: $chsh_cmd"
+        return 0
+    else
+        debug_log "Running chsh command"
+        run_system_cmd chsh -s "$fish_path"
+        log "INFO" "Default shell changed successfully. Changes will take effect on next login."
     fi
 }
 
@@ -631,9 +735,14 @@ main() {
     if [ -n "$HOSTNAME" ]; then
         # Check if Nix is installed before trying to use it
         if [ -d "/nix" ]; then
+            restore_shell_configs
+            
             check_nix_daemon
             if [ $? -eq 0 ]; then
                 build_nix_system
+                
+                # Change default shell to fish after system build
+                change_default_shell
             else
                 log "ERROR" "Nix daemon check failed, skipping system build"
             fi
