@@ -5,6 +5,7 @@ set -euo pipefail
 # Configuration
 DEBUG=false
 DRY_RUN=false
+HOSTNAME=""
 
 # Color codes
 GRAY='\033[0;90m'
@@ -12,6 +13,7 @@ GREEN='\033[0;32m'
 PURPLE='\033[0;35m'
 RED='\033[0;31m'
 ORANGE='\033[38;5;208m'
+BLUE='\033[0;34m'
 RESET='\033[0m'
 
 # Logging functions
@@ -37,6 +39,9 @@ log() {
             ;;
         DRYMODE)
             echo -e "${GRAY}${timestamp}${RESET} ${ORANGE}${display_level}${RESET} ${message}"
+            ;;
+        WARN)
+            echo -e "${GRAY}${timestamp}${RESET} ${BLUE}${display_level}${RESET} ${message}"
             ;;
         *)
             echo -e "${GRAY}${timestamp}${RESET} ${display_level} ${message}"
@@ -99,9 +104,27 @@ parse_args() {
                 DRY_RUN=true
                 shift
                 ;;
-            *)
+            --hostname)
+                if [ -z "${2:-}" ]; then
+                    log "ERROR" "Missing argument for --hostname"
+                    exit 1
+                fi
+                HOSTNAME="$2"
+                shift 2
+                ;;
+            -*)
                 log "ERROR" "Unknown option: $1"
                 exit 1
+                ;;
+            *)
+                # Positional argument - treat as hostname
+                if [ -z "$HOSTNAME" ]; then
+                    HOSTNAME="$1"
+                else
+                    log "ERROR" "Multiple hostname arguments provided. Use: $0 [options] <hostname>"
+                    exit 1
+                fi
+                shift
                 ;;
         esac
     done
@@ -388,6 +411,125 @@ enable_filevault() {
     return 1
 }
 
+# Function to check if Nix daemon is running and wait for it
+check_nix_daemon() {
+    local nix_cmd="/nix/var/nix/profiles/default/bin/nix"
+    
+    debug_log "Checking if Nix daemon is running"
+    
+    # Check if nix command exists
+    if [ ! -f "$nix_cmd" ]; then
+        log "ERROR" "Nix command not found at $nix_cmd"
+        return 1
+    fi
+    
+    log "INFO" "Checking Nix daemon status"
+    
+    # Try to check daemon status
+    set +e
+    "$nix_cmd" --extra-experimental-features nix-command store info >/dev/null 2>&1
+    local daemon_status=$?
+    set -e
+    
+    if [ $daemon_status -eq 0 ]; then
+        log "INFO" "Nix daemon is running"
+        debug_log "Nix daemon check: running"
+        return 0
+    fi
+    
+    log "INFO" "Nix daemon is not running, waiting for it to start..."
+    debug_log "Nix daemon check: not running, waiting"
+    
+    # Wait for daemon to start (skip if dry-run)
+    if [ "$DRY_RUN" = true ]; then
+        log "DRYMODE" "Would wait for Nix daemon to start"
+        return 0
+    fi
+    
+    local check_count=0
+    local max_checks=120  # Maximum checks (10 minutes if checking every 5 seconds)
+    local check_interval=5  # Check every 5 seconds
+    
+    while [ $check_count -lt $max_checks ]; do
+        sleep $check_interval
+        set +e
+        "$nix_cmd" --extra-experimental-features nix-command store info >/dev/null 2>&1
+        daemon_status=$?
+        set -e
+        
+        if [ $daemon_status -eq 0 ]; then
+            log "INFO" "Nix daemon is now running"
+            debug_log "Nix daemon check: started successfully"
+            return 0
+        fi
+        
+        check_count=$((check_count + 1))
+        if [ $((check_count % 12)) -eq 0 ]; then
+            # Log every minute
+            debug_log "Still waiting for Nix daemon to start... (${check_count} checks)"
+        fi
+    done
+    
+    log "ERROR" "Nix daemon did not start within timeout period"
+    return 1
+}
+
+# Function to build the system using nix
+build_nix_system() {
+    if [ -z "$HOSTNAME" ]; then
+        log "ERROR" "Hostname not provided. Please use --hostname option"
+        return 1
+    fi
+    
+    # Check if system is already built (just and nh commands available)
+    set +e
+    command -v just >/dev/null 2>&1
+    local just_available=$?
+    command -v nh >/dev/null 2>&1
+    local nh_available=$?
+    set -e
+    
+    if [ $just_available -eq 0 ] && [ $nh_available -eq 0 ]; then
+        log "WARN" "System is already built by nix, use the just commands to rebuild"
+        debug_log "Both 'just' and 'nh' commands are available, skipping build"
+        return 0
+    fi
+    
+    local nix_shell_cmd="/nix/var/nix/profiles/default/bin/nix-shell"
+    local dotfiles_dir="${HOME}/code/dotfiles/nix"
+    local build_cmd="nh darwin switch . --hostname $HOSTNAME"
+    
+    debug_log "Preparing to build Nix system"
+    debug_log "Hostname: $HOSTNAME"
+    debug_log "Dotfiles directory: $dotfiles_dir"
+    
+    # Check if dotfiles directory exists
+    if [ ! -d "$dotfiles_dir" ]; then
+        log "ERROR" "Dotfiles directory not found: $dotfiles_dir"
+        return 1
+    fi
+    
+    # Check if nix-shell command exists
+    if [ ! -f "$nix_shell_cmd" ]; then
+        log "ERROR" "nix-shell command not found at $nix_shell_cmd"
+        return 1
+    fi
+    
+    log "INFO" "Building Nix system with hostname: $HOSTNAME"
+    
+    local full_cmd="cd $dotfiles_dir && $nix_shell_cmd --run \"$build_cmd\""
+    
+    if [ "$DRY_RUN" = true ]; then
+        log "DRYMODE" "Would run: $full_cmd"
+        return 0
+    else
+        debug_log "Running Nix system build command"
+        # Change to dotfiles directory and run the build
+        (cd "$dotfiles_dir" && "$nix_shell_cmd" --run "$build_cmd")
+        log "INFO" "Nix system build completed"
+    fi
+}
+
 # Function to restart the computer
 restart_computer() {
     local restart_cmd="sudo shutdown -r +2sec"
@@ -484,6 +626,24 @@ main() {
     
     enable_filevault
     
+    # Build Nix system if hostname is provided and Nix is installed
+    # This will run after restart if FileVault was enabled, or immediately if not
+    if [ -n "$HOSTNAME" ]; then
+        # Check if Nix is installed before trying to use it
+        if [ -d "/nix" ]; then
+            check_nix_daemon
+            if [ $? -eq 0 ]; then
+                build_nix_system
+            else
+                log "ERROR" "Nix daemon check failed, skipping system build"
+            fi
+        else
+            debug_log "Nix not installed yet, skipping system build"
+        fi
+    else
+        debug_log "Hostname not provided, skipping Nix system build"
+    fi
+    
     # Restart computer if FileVault was enabled and encryption completed
     if [ "${FILEVAULT_RESTART_NEEDED:-0}" -eq 1 ]; then
         restart_computer
@@ -493,3 +653,4 @@ main() {
 }
 
 main "$@"
+
