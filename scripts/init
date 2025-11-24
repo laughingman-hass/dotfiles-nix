@@ -130,13 +130,40 @@ parse_args() {
     done
 }
 
+# Validate hostname against known hosts
+validate_hostname() {
+    if [ -z "$HOSTNAME" ]; then
+        return 0  # No hostname provided, validation skipped
+    fi
+    
+    local known_hosts=("enjin-dev" "yellow4" "yellow13" "ciper")
+    local hostname_valid=0
+    
+    for host in "${known_hosts[@]}"; do
+        if [ "$HOSTNAME" = "$host" ]; then
+            hostname_valid=1
+            break
+        fi
+    done
+    
+    if [ $hostname_valid -eq 0 ]; then
+        log "ERROR" "Invalid hostname: $HOSTNAME"
+        log "ERROR" "Known hosts are: ${known_hosts[*]}"
+        return 1
+    fi
+    
+    debug_log "Hostname validation passed: $HOSTNAME"
+    return 0
+}
+
 # Function to install Nix package manager idempotently
 install_nix() {
+    log "INFO" "Checking Nix installation status"
     debug_log "Checking if Nix is already installed"
     
     # Check if /nix directory exists to determine if Nix is installed
     if [ -d "/nix" ]; then
-        log "INFO" "Nix is already installed (/nix directory exists), skipping installation"
+        log "WARN" "Nix is already installed (/nix directory exists), skipping installation"
         debug_log "Nix installation directory found at /nix"
         return 0
     fi
@@ -159,11 +186,12 @@ install_nix() {
 
 # Function to install Homebrew idempotently
 install_homebrew() {
+    log "INFO" "Checking Homebrew installation status"
     debug_log "Checking if Homebrew is already installed"
     
     # Check if /opt/homebrew directory exists to determine if Homebrew is installed
     if [ -d "/opt/homebrew" ]; then
-        log "INFO" "Homebrew is already installed (/opt/homebrew directory exists), skipping installation"
+        log "WARN" "Homebrew is already installed (/opt/homebrew directory exists), skipping installation"
         debug_log "Homebrew installation directory found at /opt/homebrew"
         return 0
     fi
@@ -189,13 +217,14 @@ clone_dotfiles_nix() {
     local repo_url="https://git.razgriz.fyi/laughingman-hass/dotfiles-nix.git"
     local dest_dir="${HOME}/code/dotfiles/nix"
     
+    log "INFO" "Checking dotfiles-nix repository status"
     debug_log "Checking if dotfiles-nix repository exists"
     debug_log "Destination: $dest_dir"
     
     # Check if directory exists and is a git repository
     if [ -d "$dest_dir" ]; then
         if [ -d "$dest_dir/.git" ]; then
-            log "INFO" "dotfiles-nix repository already exists at $dest_dir, skipping clone"
+            log "WARN" "dotfiles-nix repository already exists at $dest_dir, skipping clone"
             debug_log "Git repository found at $dest_dir"
             return 0
         else
@@ -234,13 +263,14 @@ clone_dotfiles_nvim() {
     local repo_url="https://git.razgriz.fyi/laughingman-hass/dotfiles-nvim.git"
     local dest_dir="${HOME}/code/dotfiles/nvim"
     
+    log "INFO" "Checking dotfiles-nvim repository status"
     debug_log "Checking if dotfiles-nvim repository exists"
     debug_log "Destination: $dest_dir"
     
     # Check if directory exists and is a git repository
     if [ -d "$dest_dir" ]; then
         if [ -d "$dest_dir/.git" ]; then
-            log "INFO" "dotfiles-nvim repository already exists at $dest_dir, skipping clone"
+            log "WARN" "dotfiles-nvim repository already exists at $dest_dir, skipping clone"
             debug_log "Git repository found at $dest_dir"
             return 0
         else
@@ -318,6 +348,7 @@ check_filevault_status() {
 enable_filevault() {
     FILEVAULT_RESTART_NEEDED=0
     
+    log "INFO" "Checking FileVault encryption status"
     debug_log "Checking FileVault status"
     
     # Check current FileVault status - disable exit on error for this call
@@ -331,7 +362,7 @@ enable_filevault() {
     debug_log "FileVault status code: $status_code"
     
     if [ $status_code -eq 0 ]; then
-        log "INFO" "FileVault is already fully enabled, skipping"
+        log "WARN" "FileVault is already fully enabled, skipping"
         debug_log "FileVault status check: fully enabled"
         return 0
     fi
@@ -476,6 +507,7 @@ check_nix_daemon() {
 
 # Function to restore shell config files from Nix backups idempotently
 restore_shell_configs() {
+    log "INFO" "Checking shell configuration file restoration status"
     local files=("bashrc" "zshrc")
     
     for file in "${files[@]}"; do
@@ -499,7 +531,7 @@ restore_shell_configs() {
             set -e
             
             if [ $files_match -eq 0 ]; then
-                log "INFO" "$file already restored, skipping"
+                log "WARN" "$file already restored, skipping"
                 debug_log "$file matches backup, no restore needed"
                 continue
             fi
@@ -525,6 +557,8 @@ build_nix_system() {
         log "ERROR" "Hostname not provided. Please use --hostname option"
         return 1
     fi
+    
+    log "INFO" "Preparing to build Nix system configuration"
     
     # Check if system is already built (just and nh commands available)
     set +e
@@ -577,6 +611,7 @@ build_nix_system() {
 
 # Function to change default shell to fish idempotently
 change_default_shell() {
+    log "INFO" "Checking default shell configuration"
     local current_user=$(whoami)
     local fish_path
     
@@ -615,7 +650,7 @@ change_default_shell() {
     
     # Check if shell is already set correctly (idempotent check)
     if [ "$current_shell" = "$fish_path" ]; then
-        log "INFO" "Default shell is already set to fish, skipping"
+        log "WARN" "Default shell is already set to fish, skipping"
         debug_log "Shell already set correctly, no change needed"
         return 0
     fi
@@ -652,6 +687,7 @@ restart_computer() {
 
 # Function to add SSH public key to authorized_keys idempotently
 add_ssh_key() {
+    log "INFO" "Checking SSH key configuration"
     local ssh_key="$1"
     local authorized_keys_file="${HOME}/.ssh/authorized_keys"
     
@@ -683,7 +719,7 @@ add_ssh_key() {
     debug_log "Normalized key: ${normalized_key:0:50}..."
     
     if grep -Fxq "$normalized_key" "${authorized_keys_file}" 2>/dev/null; then
-        log "INFO" "SSH key already exists in authorized_keys, skipping"
+        log "WARN" "SSH key already exists in authorized_keys, skipping"
         debug_log "Key found in authorized_keys, skipping addition"
         return 0
     fi
@@ -698,6 +734,11 @@ add_ssh_key() {
 # Main execution
 main() {
     parse_args "$@"
+    
+    # Validate hostname if provided
+    if [ -n "$HOSTNAME" ]; then
+        validate_hostname || exit 1
+    fi
     
     log "INFO" "Starting initialization script"
     debug_log "Debug mode enabled"
