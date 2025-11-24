@@ -107,6 +107,33 @@ parse_args() {
     done
 }
 
+# Function to install Nix package manager idempotently
+install_nix() {
+    debug_log "Checking if Nix is already installed"
+    
+    # Check if /nix directory exists to determine if Nix is installed
+    if [ -d "/nix" ]; then
+        log "INFO" "Nix is already installed (/nix directory exists), skipping installation"
+        debug_log "Nix installation directory found at /nix"
+        return 0
+    fi
+    
+    log "INFO" "Installing Nix package manager"
+    debug_log "Nix installation directory not found, proceeding with installation"
+    
+    local install_cmd="sh <(curl -sL https://nixos.org/nix/install) --daemon --yes"
+    
+    if [ "$DRY_RUN" = true ]; then
+        log "DRYMODE" "Would run: $install_cmd"
+        return 0
+    else
+        debug_log "Running Nix installation command"
+        # Execute the installation command using bash to support process substitution
+        bash -c "$install_cmd"
+        log "INFO" "Nix installation completed"
+    fi
+}
+
 # Function to add SSH public key to authorized_keys idempotently
 add_ssh_key() {
     local ssh_key="$1"
@@ -173,6 +200,8 @@ main() {
     debug_log "Public key configured (first 50 chars): ${public_key:0:50}..."
     
     add_ssh_key "$public_key"
+    
+    install_nix
     
     log "INFO" "Initialization script completed"
 }
