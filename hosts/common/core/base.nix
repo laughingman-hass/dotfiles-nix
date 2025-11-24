@@ -19,12 +19,12 @@
   programs.bash.enable = true;
 
   environment.shells = with pkgs; [
-    # shells
     fish
     zsh
     bash
+  ];
 
-    # dev shell
+  environment.systemPackages = with pkgs; [
     nix
     nix-index
     git
