@@ -67,6 +67,13 @@
             ./hosts/enjin-dev
           ];
         };
+
+        yellow4 = lib.darwinSystem {
+          specialArgs = hostArgs configVars.enjin-dev;
+          modules = [
+            ./hosts/yellow4
+          ];
+        };
       };
 
       homeConfigurations = {
@@ -75,6 +82,14 @@
           extraSpecialArgs = hostArgs configVars.enjin-dev;
           modules = [
             ./home/enjin-dev
+          ];
+        };
+
+        "${configVars.enjin-dev.user}@yellow4" = home-manager.lib.homeManagerConfiguration {
+          pkgs = nixpkgs.legacyPackages.${configVars.enjin-dev.system};
+          extraSpecialArgs = hostArgs configVars.enjin-dev;
+          modules = [
+            ./home/yellow4
           ];
         };
       };

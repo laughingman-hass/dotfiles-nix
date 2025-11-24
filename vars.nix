@@ -8,4 +8,13 @@
     hostname = "enjin-dev";
     system = "aarch64-darwin";
   };
+
+  yellow4 = {
+    theme = "Dark";
+    dockAutohide = false;
+    dockOrientation = "bottom";
+    user = "hass";
+    hostname = "yellow4";
+    system = "aarch64-darwin";
+  };
 }
