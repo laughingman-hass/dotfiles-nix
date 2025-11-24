@@ -70,7 +70,7 @@
       };
 
       homeConfigurations = {
-        enjin-dev = home-manager.lib.homeManagerConfiguration {
+        "${configVars.enjin-dev.user}@enjin-dev" = home-manager.lib.homeManagerConfiguration {
           pkgs = nixpkgs.legacyPackages.${configVars.enjin-dev.system};
           extraSpecialArgs = hostArgs configVars.enjin-dev;
           modules = [

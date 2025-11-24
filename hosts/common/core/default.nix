@@ -9,10 +9,10 @@
   nix.settings.experimental-features = "nix-command flakes";
   nix.settings.trusted-users = [
     "root"
-    configVars.username
+    configVars.user
   ];
 
-  system.primaryUser = configVars.username;
+  system.primaryUser = configVars.user;
 
   programs.fish.enable = true;
   programs.zsh.enable = true;

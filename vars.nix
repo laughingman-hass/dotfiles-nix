@@ -4,7 +4,7 @@
     theme = "Dark";
     dockAutohide = true;
     dockOrientation = "bottom";
-    username = "admin";
+    user = "admin";
     hostname = "enjin-dev";
     system = "aarch64-darwin";
   };
