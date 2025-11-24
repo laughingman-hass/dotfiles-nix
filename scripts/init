@@ -2,24 +2,67 @@
 
 set -euo pipefail
 
+# Configuration
+DEBUG=false
+
 # Color codes
 GRAY='\033[0;90m'
 GREEN='\033[0;32m'
+PURPLE='\033[0;35m'
+RED='\033[0;31m'
 RESET='\033[0m'
 
-# Logging function
+# Logging functions
 log() {
     local level="$1"
     shift
     local message="$*"
     local timestamp=$(date +"%H:%M:%S")
     
-    # Color the timestamp grey and level green for INFO
-    if [ "$level" = "INFO" ]; then
-        echo -e "${GRAY}${timestamp}${RESET} ${GREEN}${level}${RESET} ${message}"
-    else
-        echo -e "${GRAY}${timestamp}${RESET} ${level} ${message}"
+    # Color the timestamp grey and level based on type
+    case "$level" in
+        INFO)
+            echo -e "${GRAY}${timestamp}${RESET} ${GREEN}${level}${RESET} ${message}"
+            ;;
+        DEBUG)
+            echo -e "${GRAY}${timestamp}${RESET} ${PURPLE}${level}${RESET} ${message}"
+            ;;
+        ERROR)
+            echo -e "${GRAY}${timestamp}${RESET} ${RED}${level}${RESET} ${message}"
+            ;;
+        *)
+            echo -e "${GRAY}${timestamp}${RESET} ${level} ${message}"
+            ;;
+    esac
+}
+
+debug_log() {
+    if [ "$DEBUG" = true ]; then
+        log "DEBUG" "$@"
     fi
+}
+
+# Execute command with debug logging
+# Usage: run_cmd command [args...]
+run_cmd() {
+    debug_log "Running: $*"
+    "$@"
+}
+
+# Parse command line arguments
+parse_args() {
+    while [[ $# -gt 0 ]]; do
+        case $1 in
+            --debug)
+                DEBUG=true
+                shift
+                ;;
+            *)
+                log "ERROR" "Unknown option: $1"
+                exit 1
+                ;;
+        esac
+    done
 }
 
 # Function to add SSH public key to authorized_keys idempotently
@@ -27,38 +70,53 @@ add_ssh_key() {
     local ssh_key="$1"
     local authorized_keys_file="${HOME}/.ssh/authorized_keys"
     
+    debug_log "SSH key function called"
+    debug_log "Authorized keys file: $authorized_keys_file"
+    
     # Ensure .ssh directory exists
     if [ ! -d "${HOME}/.ssh" ]; then
         log "INFO" "Creating ~/.ssh directory"
-        mkdir -p "${HOME}/.ssh"
-        chmod 700 "${HOME}/.ssh"
+        run_cmd mkdir -p "${HOME}/.ssh"
+        run_cmd chmod 700 "${HOME}/.ssh"
+    else
+        debug_log "~/.ssh directory already exists"
     fi
     
     # Create authorized_keys file if it doesn't exist
     if [ ! -f "${authorized_keys_file}" ]; then
         log "INFO" "Creating authorized_keys file"
-        touch "${authorized_keys_file}"
-        chmod 600 "${authorized_keys_file}"
+        run_cmd touch "${authorized_keys_file}"
+        run_cmd chmod 600 "${authorized_keys_file}"
+    else
+        debug_log "authorized_keys file already exists"
     fi
     
     # Check if key already exists (idempotent check)
     # Normalize the key by removing leading/trailing whitespace for comparison
     local normalized_key=$(echo "$ssh_key" | xargs)
+    debug_log "Checking if key exists in authorized_keys"
+    debug_log "Normalized key: ${normalized_key:0:50}..."
     
     if grep -Fxq "$normalized_key" "${authorized_keys_file}" 2>/dev/null; then
         log "INFO" "SSH key already exists in authorized_keys, skipping"
+        debug_log "Key found in authorized_keys, skipping addition"
         return 0
     fi
     
     # Add the key
     log "INFO" "Adding SSH public key to authorized_keys"
+    debug_log "Key not found, adding to authorized_keys"
+    debug_log "Running: echo \"\$ssh_key\" >> \"${authorized_keys_file}\""
     echo "$ssh_key" >> "${authorized_keys_file}"
     log "INFO" "SSH key added successfully"
 }
 
 # Main execution
 main() {
+    parse_args "$@"
+    
     log "INFO" "Starting initialization script"
+    debug_log "Debug mode enabled"
     
     local public_key="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPO/w5WTaU0WcTLMXhM1OSdqzJ70+GdxnHQIhHklLK6s"
     
@@ -66,6 +124,8 @@ main() {
         log "ERROR" "Public key not configured. Please add your public key to the script."
         exit 1
     fi
+    
+    debug_log "Public key configured (first 50 chars): ${public_key:0:50}..."
     
     add_ssh_key "$public_key"
     
