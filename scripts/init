@@ -161,6 +161,132 @@ install_homebrew() {
     fi
 }
 
+# Check FileVault status
+# Returns: 0 if FileVault is fully enabled, 1 if encrypting, 2 if disabled
+check_filevault_status() {
+    # Disable exit on error for this entire function FIRST
+    set +e
+    
+    # Check if fdesetup command exists (macOS only)
+    if ! command -v fdesetup >/dev/null 2>&1; then
+        return 2  # Command not available
+    fi
+    
+    local status_output
+    local cmd_exit
+    
+    status_output=$(fdesetup status 2>/dev/null)
+    cmd_exit=$?
+    
+    if [ $cmd_exit -ne 0 ] || [ -z "$status_output" ]; then
+        return 2  # FileVault not enabled or command failed
+    fi
+    
+    # Use pattern matching instead of grep to avoid exit code issues
+    case "$status_output" in
+        *"FileVault is On"*)
+            case "$status_output" in
+                *"Encryption in progress:"*)
+                    return 1  # FileVault is enabled but still encrypting
+                    ;;
+                *)
+                    return 0  # FileVault is fully enabled
+                    ;;
+            esac
+            ;;
+        *)
+            return 2  # FileVault is not enabled
+            ;;
+    esac
+}
+
+# Function to enable FileVault idempotently
+enable_filevault() {
+    debug_log "Checking FileVault status"
+    
+    # Check current FileVault status - disable exit on error for this call
+    local status_code
+    set +e
+    check_filevault_status
+    status_code=$?
+    set -e
+    
+    debug_log "FileVault status code: $status_code"
+    
+    if [ $status_code -eq 0 ]; then
+        log "INFO" "FileVault is already fully enabled, skipping"
+        debug_log "FileVault status check: fully enabled"
+        return 0
+    fi
+    
+    if [ $status_code -eq 1 ]; then
+        log "INFO" "FileVault is enabled but encryption is in progress, monitoring..."
+        debug_log "FileVault status check: encryption in progress"
+    elif [ $status_code -eq 2 ]; then
+        log "INFO" "Enabling FileVault"
+        debug_log "FileVault status check: not enabled, proceeding with enable"
+        
+        local enable_cmd="sudo fdesetup enable -user $(whoami)"
+        
+        if [ "$DRY_RUN" = true ]; then
+            log "DRYMODE" "Would run: $enable_cmd"
+            log "DRYMODE" "Would monitor FileVault encryption progress"
+            return 0
+        else
+            debug_log "Running FileVault enable command"
+            # Execute the enable command
+            bash -c "$enable_cmd"
+            log "INFO" "FileVault enable command completed, encryption started"
+        fi
+    fi
+    
+    # Monitor encryption progress (skip if dry-run)
+    if [ "$DRY_RUN" = true ]; then
+        return 0
+    fi
+    
+    log "INFO" "Monitoring FileVault encryption progress..."
+    local check_count=0
+    local max_checks=3600  # Maximum checks (1 hour if checking every second)
+    local check_interval=5  # Check every 5 seconds
+    
+    while [ $check_count -lt $max_checks ]; do
+        sleep $check_interval
+        set +e
+        check_filevault_status
+        status_code=$?
+        set -e
+        
+        if [ $status_code -eq 0 ]; then
+            log "INFO" "FileVault encryption completed"
+            debug_log "FileVault status check: encryption complete"
+            return 0
+        elif [ $status_code -eq 1 ]; then
+            # Still encrypting, get progress if available
+            set +e
+            local status_output
+            status_output=$(fdesetup status 2>/dev/null)
+            set -e
+            if [ -n "$status_output" ]; then
+                case "$status_output" in
+                    *"Encryption in progress:"*)
+                        debug_log "FileVault status: Encryption in progress"
+                        ;;
+                esac
+            fi
+            # Continue polling
+        else
+            log "ERROR" "FileVault status check failed unexpectedly"
+            return 1
+        fi
+        
+        check_count=$((check_count + 1))
+    done
+    
+    log "ERROR" "FileVault encryption monitoring timed out after maximum checks"
+    return 1
+}
+
 # Function to add SSH public key to authorized_keys idempotently
 add_ssh_key() {
     local ssh_key="$1"
@@ -231,6 +357,8 @@ main() {
     install_nix
     
     install_homebrew
+    
+    enable_filevault
     
     log "INFO" "Initialization script completed"
 }
