@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# Color codes
+GRAY='\033[0;90m'
+GREEN='\033[0;32m'
+RESET='\033[0m'
+
+# Logging function
+log() {
+    local level="$1"
+    shift
+    local message="$*"
+    local timestamp=$(date +"%H:%M:%S")
+    
+    # Color the timestamp grey and level green for INFO
+    if [ "$level" = "INFO" ]; then
+        echo -e "${GRAY}${timestamp}${RESET} ${GREEN}${level}${RESET} ${message}"
+    else
+        echo -e "${GRAY}${timestamp}${RESET} ${level} ${message}"
+    fi
+}
+
+# Function to add SSH public key to authorized_keys idempotently
+add_ssh_key() {
+    local ssh_key="$1"
+    local authorized_keys_file="${HOME}/.ssh/authorized_keys"
+    
+    # Ensure .ssh directory exists
+    if [ ! -d "${HOME}/.ssh" ]; then
+        log "INFO" "Creating ~/.ssh directory"
+        mkdir -p "${HOME}/.ssh"
+        chmod 700 "${HOME}/.ssh"
+    fi
+    
+    # Create authorized_keys file if it doesn't exist
+    if [ ! -f "${authorized_keys_file}" ]; then
+        log "INFO" "Creating authorized_keys file"
+        touch "${authorized_keys_file}"
+        chmod 600 "${authorized_keys_file}"
+    fi
+    
+    # Check if key already exists (idempotent check)
+    # Normalize the key by removing leading/trailing whitespace for comparison
+    local normalized_key=$(echo "$ssh_key" | xargs)
+    
+    if grep -Fxq "$normalized_key" "${authorized_keys_file}" 2>/dev/null; then
+        log "INFO" "SSH key already exists in authorized_keys, skipping"
+        return 0
+    fi
+    
+    # Add the key
+    log "INFO" "Adding SSH public key to authorized_keys"
+    echo "$ssh_key" >> "${authorized_keys_file}"
+    log "INFO" "SSH key added successfully"
+}
+
+# Main execution
+main() {
+    log "INFO" "Starting initialization script"
+    
+    local public_key="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPO/w5WTaU0WcTLMXhM1OSdqzJ70+GdxnHQIhHklLK6s"
+    
+    if [ -z "$public_key" ]; then
+        log "ERROR" "Public key not configured. Please add your public key to the script."
+        exit 1
+    fi
+    
+    add_ssh_key "$public_key"
+    
+    log "INFO" "Initialization script completed"
+}
+
+main "$@"
