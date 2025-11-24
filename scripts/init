@@ -161,6 +161,96 @@ install_homebrew() {
     fi
 }
 
+# Function to clone dotfiles repository idempotently
+clone_dotfiles_nix() {
+    local repo_url="https://git.razgriz.fyi/laughingman-hass/dotfiles-nix.git"
+    local dest_dir="${HOME}/code/dotfiles/nix"
+    
+    debug_log "Checking if dotfiles-nix repository exists"
+    debug_log "Destination: $dest_dir"
+    
+    # Check if directory exists and is a git repository
+    if [ -d "$dest_dir" ]; then
+        if [ -d "$dest_dir/.git" ]; then
+            log "INFO" "dotfiles-nix repository already exists at $dest_dir, skipping clone"
+            debug_log "Git repository found at $dest_dir"
+            return 0
+        else
+            log "ERROR" "Directory $dest_dir exists but is not a git repository"
+            return 1
+        fi
+    fi
+    
+    log "INFO" "Cloning dotfiles-nix repository"
+    debug_log "Repository URL: $repo_url"
+    debug_log "Creating parent directory if needed"
+    
+    # Ensure parent directory exists
+    local parent_dir=$(dirname "$dest_dir")
+    if [ ! -d "$parent_dir" ]; then
+        log "INFO" "Creating parent directory: $parent_dir"
+        run_system_cmd mkdir -p "$parent_dir"
+    else
+        debug_log "Parent directory already exists: $parent_dir"
+    fi
+    
+    local clone_cmd="git clone $repo_url $dest_dir"
+    
+    if [ "$DRY_RUN" = true ]; then
+        log "DRYMODE" "Would run: $clone_cmd"
+        return 0
+    else
+        debug_log "Running git clone command"
+        run_system_cmd git clone "$repo_url" "$dest_dir"
+        log "INFO" "dotfiles-nix repository cloned successfully"
+    fi
+}
+
+# Function to clone nvim dotfiles repository idempotently
+clone_dotfiles_nvim() {
+    local repo_url="https://git.razgriz.fyi/laughingman-hass/dotfiles-nvim.git"
+    local dest_dir="${HOME}/code/dotfiles/nvim"
+    
+    debug_log "Checking if dotfiles-nvim repository exists"
+    debug_log "Destination: $dest_dir"
+    
+    # Check if directory exists and is a git repository
+    if [ -d "$dest_dir" ]; then
+        if [ -d "$dest_dir/.git" ]; then
+            log "INFO" "dotfiles-nvim repository already exists at $dest_dir, skipping clone"
+            debug_log "Git repository found at $dest_dir"
+            return 0
+        else
+            log "ERROR" "Directory $dest_dir exists but is not a git repository"
+            return 1
+        fi
+    fi
+    
+    log "INFO" "Cloning dotfiles-nvim repository"
+    debug_log "Repository URL: $repo_url"
+    debug_log "Creating parent directory if needed"
+    
+    # Ensure parent directory exists
+    local parent_dir=$(dirname "$dest_dir")
+    if [ ! -d "$parent_dir" ]; then
+        log "INFO" "Creating parent directory: $parent_dir"
+        run_system_cmd mkdir -p "$parent_dir"
+    else
+        debug_log "Parent directory already exists: $parent_dir"
+    fi
+    
+    local clone_cmd="git clone $repo_url $dest_dir"
+    
+    if [ "$DRY_RUN" = true ]; then
+        log "DRYMODE" "Would run: $clone_cmd"
+        return 0
+    else
+        debug_log "Running git clone command"
+        run_system_cmd git clone "$repo_url" "$dest_dir"
+        log "INFO" "dotfiles-nvim repository cloned successfully"
+    fi
+}
+
 # Check FileVault status
 # Returns: 0 if FileVault is fully enabled, 1 if encrypting, 2 if disabled
 check_filevault_status() {
@@ -357,6 +447,10 @@ main() {
     install_nix
     
     install_homebrew
+    
+    clone_dotfiles_nix
+    
+    clone_dotfiles_nvim
     
     enable_filevault
     
