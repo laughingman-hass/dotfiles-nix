@@ -291,11 +291,15 @@ check_filevault_status() {
 }
 
 # Function to enable FileVault idempotently
+# Sets FILEVAULT_RESTART_NEEDED=1 if FileVault was disabled, enabled, and encryption completed
 enable_filevault() {
+    FILEVAULT_RESTART_NEEDED=0
+    
     debug_log "Checking FileVault status"
     
     # Check current FileVault status - disable exit on error for this call
     local status_code
+    local was_disabled=0
     set +e
     check_filevault_status
     status_code=$?
@@ -312,9 +316,11 @@ enable_filevault() {
     if [ $status_code -eq 1 ]; then
         log "INFO" "FileVault is enabled but encryption is in progress, monitoring..."
         debug_log "FileVault status check: encryption in progress"
+        # FileVault was already encrypting, we'll monitor and may need restart
     elif [ $status_code -eq 2 ]; then
         log "INFO" "Enabling FileVault"
         debug_log "FileVault status check: not enabled, proceeding with enable"
+        was_disabled=1
         
         local enable_cmd="sudo fdesetup enable -user $(whoami)"
         
@@ -350,6 +356,11 @@ enable_filevault() {
         if [ $status_code -eq 0 ]; then
             log "INFO" "FileVault encryption completed"
             debug_log "FileVault status check: encryption complete"
+            # Set restart flag if FileVault was disabled when we started
+            if [ $was_disabled -eq 1 ]; then
+                FILEVAULT_RESTART_NEEDED=1
+                debug_log "FileVault was enabled by this script, restart will be scheduled"
+            fi
             return 0
         elif [ $status_code -eq 1 ]; then
             # Still encrypting, get progress if available
@@ -375,6 +386,22 @@ enable_filevault() {
     
     log "ERROR" "FileVault encryption monitoring timed out after maximum checks"
     return 1
+}
+
+# Function to restart the computer
+restart_computer() {
+    local restart_cmd="sudo shutdown -r +2sec"
+    
+    log "INFO" "Scheduling system restart in 2 seconds"
+    
+    if [ "$DRY_RUN" = true ]; then
+        log "DRYMODE" "Would run: $restart_cmd"
+        return 0
+    else
+        debug_log "Running restart command"
+        run_system_cmd sudo shutdown -r +2sec
+        log "INFO" "System restart scheduled"
+    fi
 }
 
 # Function to add SSH public key to authorized_keys idempotently
@@ -433,6 +460,9 @@ main() {
         log "INFO" "Dry-run mode enabled - no system changes will be made"
     fi
     
+    # Initialize FileVault restart flag
+    FILEVAULT_RESTART_NEEDED=0
+    
     local public_key="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPO/w5WTaU0WcTLMXhM1OSdqzJ70+GdxnHQIhHklLK6s"
     
     if [ -z "$public_key" ]; then
@@ -453,6 +483,11 @@ main() {
     clone_dotfiles_nvim
     
     enable_filevault
+    
+    # Restart computer if FileVault was enabled and encryption completed
+    if [ "${FILEVAULT_RESTART_NEEDED:-0}" -eq 1 ]; then
+        restart_computer
+    fi
     
     log "INFO" "Initialization script completed"
 }
