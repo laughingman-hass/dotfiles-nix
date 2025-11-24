@@ -771,6 +771,14 @@ main() {
     
     enable_filevault
     
+    # Restart computer if FileVault was enabled and encryption completed
+    # This must happen before build_nix_system to avoid filesystem issues
+    if [ "${FILEVAULT_RESTART_NEEDED:-0}" -eq 1 ]; then
+        restart_computer
+        # Script will exit here due to restart, so remaining steps will run after reboot
+        exit 0
+    fi
+    
     # Build Nix system if hostname is provided and Nix is installed
     # This will run after restart if FileVault was enabled, or immediately if not
     if [ -n "$HOSTNAME" ]; then
@@ -792,11 +800,6 @@ main() {
         fi
     else
         debug_log "Hostname not provided, skipping Nix system build"
-    fi
-    
-    # Restart computer if FileVault was enabled and encryption completed
-    if [ "${FILEVAULT_RESTART_NEEDED:-0}" -eq 1 ]; then
-        restart_computer
     fi
     
     log "INFO" "Initialization script completed"
