@@ -4,12 +4,14 @@ set -euo pipefail
 
 # Configuration
 DEBUG=false
+DRY_RUN=false
 
 # Color codes
 GRAY='\033[0;90m'
 GREEN='\033[0;32m'
 PURPLE='\033[0;35m'
 RED='\033[0;31m'
+ORANGE='\033[38;5;208m'
 RESET='\033[0m'
 
 # Logging functions
@@ -19,19 +21,25 @@ log() {
     local message="$*"
     local timestamp=$(date +"%H:%M:%S")
     
+    # Truncate level to 4 characters for display
+    local display_level="${level:0:4}"
+    
     # Color the timestamp grey and level based on type
     case "$level" in
         INFO)
-            echo -e "${GRAY}${timestamp}${RESET} ${GREEN}${level}${RESET} ${message}"
+            echo -e "${GRAY}${timestamp}${RESET} ${GREEN}${display_level}${RESET} ${message}"
             ;;
         DEBUG)
-            echo -e "${GRAY}${timestamp}${RESET} ${PURPLE}${level}${RESET} ${message}"
+            echo -e "${GRAY}${timestamp}${RESET} ${PURPLE}${display_level}${RESET} ${message}"
             ;;
         ERROR)
-            echo -e "${GRAY}${timestamp}${RESET} ${RED}${level}${RESET} ${message}"
+            echo -e "${GRAY}${timestamp}${RESET} ${RED}${display_level}${RESET} ${message}"
+            ;;
+        DRYMODE)
+            echo -e "${GRAY}${timestamp}${RESET} ${ORANGE}${display_level}${RESET} ${message}"
             ;;
         *)
-            echo -e "${GRAY}${timestamp}${RESET} ${level} ${message}"
+            echo -e "${GRAY}${timestamp}${RESET} ${display_level} ${message}"
             ;;
     esac
 }
@@ -49,12 +57,46 @@ run_cmd() {
     "$@"
 }
 
+# Execute system-changing command (respects dry-run mode)
+# Usage: run_system_cmd command [args...]
+run_system_cmd() {
+    local cmd="$*"
+    
+    if [ "$DRY_RUN" = true ]; then
+        log "DRYMODE" "Would run: $cmd"
+        return 0
+    else
+        debug_log "Running system command: $cmd"
+        "$@"
+    fi
+}
+
+# Append text to file (respects dry-run mode)
+# Usage: append_to_file file_path content
+append_to_file() {
+    local file_path="$1"
+    local content="$2"
+    local cmd="echo \"$content\" >> \"$file_path\""
+    
+    if [ "$DRY_RUN" = true ]; then
+        log "DRYMODE" "Would run: $cmd"
+        return 0
+    else
+        debug_log "Appending to file: $file_path"
+        echo "$content" >> "$file_path"
+    fi
+}
+
 # Parse command line arguments
 parse_args() {
     while [[ $# -gt 0 ]]; do
         case $1 in
             --debug)
                 DEBUG=true
+                shift
+                ;;
+            --dry-run)
+                DRY_RUN=true
                 shift
                 ;;
             *)
@@ -76,8 +118,8 @@ add_ssh_key() {
     # Ensure .ssh directory exists
     if [ ! -d "${HOME}/.ssh" ]; then
         log "INFO" "Creating ~/.ssh directory"
-        run_cmd mkdir -p "${HOME}/.ssh"
-        run_cmd chmod 700 "${HOME}/.ssh"
+        run_system_cmd mkdir -p "${HOME}/.ssh"
+        run_system_cmd chmod 700 "${HOME}/.ssh"
     else
         debug_log "~/.ssh directory already exists"
     fi
@@ -85,8 +127,8 @@ add_ssh_key() {
     # Create authorized_keys file if it doesn't exist
     if [ ! -f "${authorized_keys_file}" ]; then
         log "INFO" "Creating authorized_keys file"
-        run_cmd touch "${authorized_keys_file}"
-        run_cmd chmod 600 "${authorized_keys_file}"
+        run_system_cmd touch "${authorized_keys_file}"
+        run_system_cmd chmod 600 "${authorized_keys_file}"
     else
         debug_log "authorized_keys file already exists"
     fi
@@ -106,8 +148,7 @@ add_ssh_key() {
     # Add the key
     log "INFO" "Adding SSH public key to authorized_keys"
     debug_log "Key not found, adding to authorized_keys"
-    debug_log "Running: echo \"\$ssh_key\" >> \"${authorized_keys_file}\""
-    echo "$ssh_key" >> "${authorized_keys_file}"
+    append_to_file "${authorized_keys_file}" "$ssh_key"
     log "INFO" "SSH key added successfully"
 }
 
@@ -117,6 +158,10 @@ main() {
     
     log "INFO" "Starting initialization script"
     debug_log "Debug mode enabled"
+    
+    if [ "$DRY_RUN" = true ]; then
+        log "INFO" "Dry-run mode enabled - no system changes will be made"
+    fi
     
     local public_key="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPO/w5WTaU0WcTLMXhM1OSdqzJ70+GdxnHQIhHklLK6s"
     
