@@ -175,9 +175,8 @@ infer_and_set_hostname() {
         fi
     fi
     
-    # Prompt user for hostname
+    # Prompt user for hostname with menu selection
     log "INFO" "Hostname could not be inferred or is not recognized"
-    log "INFO" "Known hostnames are: ${known_hosts[*]}"
     
     if [ "$DRY_RUN" = true ]; then
         log "DRYMODE" "Would prompt user for hostname"
@@ -188,22 +187,51 @@ infer_and_set_hostname() {
     
     local valid_input=0
     while [ $valid_input -eq 0 ]; do
-        log "INFO" "Please enter a hostname:"
-        read -r user_hostname
+        # Display menu
+        echo ""
+        local i=1
+        for host in "${known_hosts[@]}"; do
+            echo "  $i) $host"
+            i=$((i + 1))
+        done
+        echo "  q) quit"
+        echo ""
+        log "INFO" "Please select a hostname (enter number or 'q' to quit):"
+        read -r user_selection
         
-        if [ -z "$user_hostname" ]; then
-            log "ERROR" "Hostname cannot be empty"
+        # Trim whitespace
+        user_selection=$(echo "$user_selection" | tr -d '[:space:]')
+        
+        if [ -z "$user_selection" ]; then
+            log "ERROR" "Selection cannot be empty"
             continue
         fi
         
-        HOSTNAME="$user_hostname"
-        if validate_hostname; then
-            valid_input=1
-            log "INFO" "Hostname set to: $HOSTNAME"
-        else
-            log "ERROR" "Invalid hostname: $HOSTNAME"
-            log "ERROR" "Please enter one of the known hostnames: ${known_hosts[*]}"
+        # Handle quit option
+        if [ "$user_selection" = "q" ] || [ "$user_selection" = "Q" ]; then
+            log "ERROR" "Hostname selection cancelled by user"
+            exit 1
         fi
+        
+        # Validate numeric selection
+        if ! [[ "$user_selection" =~ ^[0-9]+$ ]]; then
+            log "ERROR" "Invalid selection. Please enter a number or 'q' to quit"
+            continue
+        fi
+        
+        # Convert to array index (1-based to 0-based)
+        local selected_index=$((user_selection - 1))
+        
+        # Validate index range
+        if [ $selected_index -lt 0 ] || [ $selected_index -ge ${#known_hosts[@]} ]; then
+            log "ERROR" "Invalid selection. Please choose a number between 1 and ${#known_hosts[@]}"
+            continue
+        fi
+        
+        # Set hostname from selection
+        HOSTNAME="${known_hosts[$selected_index]}"
+        valid_input=1
+        log "INFO" "Hostname set to: $HOSTNAME"
     done
 }
 
