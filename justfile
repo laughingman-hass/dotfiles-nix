@@ -1,3 +1,6 @@
+default:
+    @just --choose
+
 list:
     @just --list
 
