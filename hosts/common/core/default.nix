@@ -6,5 +6,6 @@
     ./dock.nix
     ./finder.nix
     ./packages.nix
+    ./apps.nix
   ];
 }
