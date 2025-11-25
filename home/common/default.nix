@@ -1,6 +1,6 @@
 { lib, config, ... }:
 {
-  options.dotfilesPath = lib.mkOptions {
+  options.dotfilesPath = lib.mkOption {
     type = lib.types.str;
     default = "${config.home.homeDirectory}/code/dotfiles/nix/files";
   };
