@@ -14,6 +14,7 @@
     ./direnv.nix
     ./fish.nix
     ./git.nix
+    ./jujutsu.nix
     ./ripgrep.nix
     ./ssh.nix
     ./starship.nix
