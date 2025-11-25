@@ -32,7 +32,7 @@
     force = true;
   };
 
-  home.file.".ssh/${configVars.hostname}.config" = {
+  home.file.".ssh/authorized_keys" = {
     source = config.lib.file.mkOutOfStoreSymlink "${config.dotfilesPath}/ssh/authorized_keys";
     force = true;
   };
