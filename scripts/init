@@ -840,6 +840,125 @@ install_mas_apps() {
     done
 }
 
+# Function to get SSH keys from 1Password
+get_ssh_keys() {
+    log "INFO" "Checking 1Password CLI (op) configuration"
+    
+    # Check if op command is available
+    set +e
+    command -v op >/dev/null 2>&1
+    local op_available=$?
+    set -e
+    
+    if [ $op_available -ne 0 ]; then
+        log "WARN" "op command not available, skipping 1Password CLI configuration"
+        debug_log "op command not found in PATH"
+        return 0
+    fi
+    
+    debug_log "op command found, checking configuration status"
+    
+    # Check if op is configured by checking account list
+    set +e
+    local account_list_output
+    account_list_output=$(op account list 2>/dev/null)
+    local account_list_check=$?
+    set -e
+    
+    # Check if output is empty (needs configuration) or if command failed
+    if [ $account_list_check -ne 0 ] || [ -z "$account_list_output" ]; then
+        log "ERROR" "1Password CLI is not configured. Please integrate the op CLI via the 1Password app."
+        debug_log "op account list returned no output, needs configuration via 1Password app"
+        return 1
+    else
+        log "INFO" "1Password CLI is already configured"
+        debug_log "op account list returned output, already configured"
+        
+        # Check if any public keys already exist in ~/.ssh/
+        local ssh_dir="${HOME}/.ssh"
+        local existing_keys=0
+        
+        if [ -d "$ssh_dir" ]; then
+            set +e
+            existing_keys=$(find "$ssh_dir" -maxdepth 1 -name "*.pub" -type f 2>/dev/null | wc -l | tr -d '\n')
+            set -e
+        fi
+        
+        # If any public keys exist, skip all downloads
+        if [ "$existing_keys" -gt 0 ]; then
+            log "WARN" "Public keys already exist in ~/.ssh/, skipping key downloads"
+            debug_log "Found $existing_keys existing .pub file(s), skipping downloads"
+            return 0
+        fi
+        
+        # Define keys to download: op_item_id:filename
+        local keys=(
+            "43pcz6pj4carvzwvxxitolqhgy:aces.pub"
+            "z7txosu7d6bccuyjf3qt64jowu:raptor.pub"
+            "iuspp33pqwkuugccl7lb7sgpwq:opentofu.pub"
+            "hifgljllqz6pysscwwhzmybpue:phantom.pub"
+            "3lm45lu4o4coixlx6kko5fk5yy:github.pub"
+            "bk5ga4oozzskc4y3bywet4f5sm:gitea.pub"
+            "uazy3hexg5mq237gp4u2hiaetq:signing-key.pub"
+        )
+        
+        # Ensure .ssh directory exists
+        if [ ! -d "$ssh_dir" ]; then
+            log "INFO" "Creating ~/.ssh directory"
+            run_system_cmd mkdir -p "$ssh_dir"
+            run_system_cmd chmod 700 "$ssh_dir"
+        fi
+        
+        # Prompt for each key and download if confirmed
+        for key_entry in "${keys[@]}"; do
+            local op_item_id="${key_entry%%:*}"
+            local filename="${key_entry##*:}"
+            local ssh_key_file="${ssh_dir}/${filename}"
+            
+            # Prompt user if they want to download this key
+            if [ "$DRY_RUN" != "true" ]; then
+                log "INFO" "Do you want to download $filename? (y/n)"
+                read -r response
+                if [ "$response" != "y" ] && [ "$response" != "Y" ]; then
+                    log "INFO" "Skipping $filename download"
+                    debug_log "User declined to download $filename"
+                    continue
+                fi
+            else
+                log "DRYMODE" "Would prompt user for $filename download"
+            fi
+            
+            log "INFO" "Downloading $filename from 1Password"
+            debug_log "Fetching public key for item: $op_item_id"
+            
+            # Get the public key from 1Password
+            set +e
+            local public_key
+            public_key=$(op item get "$op_item_id" --fields 'public key' 2>/dev/null)
+            local op_get_check=$?
+            set -e
+            
+            if [ $op_get_check -ne 0 ] || [ -z "$public_key" ]; then
+                log "ERROR" "Failed to retrieve $filename from 1Password"
+                debug_log "op item get command failed or returned empty output for $op_item_id"
+                continue
+            fi
+            
+            # Write the public key to file
+            log "INFO" "Saving $filename to $ssh_key_file"
+            
+            if [ "$DRY_RUN" = true ]; then
+                log "DRYMODE" "Would write public key to $ssh_key_file"
+            else
+                debug_log "Writing public key to file"
+                echo "$public_key" > "$ssh_key_file"
+                run_system_cmd chmod 644 "$ssh_key_file"
+                log "INFO" "$filename saved successfully"
+            fi
+        done
+    fi
+}
+
 # Function to restart the computer
 restart_computer() {
     local restart_cmd="sudo shutdown -r +2sec"
@@ -983,6 +1102,8 @@ main() {
     install_rosetta
     
     install_mas_apps
+    
+    get_ssh_keys
     
     log "INFO" "Initialization script completed"
 }
