@@ -7,6 +7,6 @@
     ./finder.nix
     ./packages.nix
     ./apps.nix
-    ./mas.nix
+    # ./mas.nix
   ];
 }
