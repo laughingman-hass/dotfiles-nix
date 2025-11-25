@@ -74,6 +74,13 @@
             ./hosts/yellow4
           ];
         };
+
+        cipher = lib.darwinSystem {
+          specialArgs = hostArgs configVars.cipher;
+          modules = [
+            ./hosts/cipher
+          ];
+        };
       };
 
       homeConfigurations = {
@@ -90,6 +97,14 @@
           extraSpecialArgs = hostArgs configVars.yellow4;
           modules = [
             ./home/yellow4
+          ];
+        };
+
+        "hass@cipher" = home-manager.lib.homeManagerConfiguration {
+          pkgs = nixpkgs.legacyPackages.${configVars.cipher.system};
+          extraSpecialArgs = hostArgs configVars.cipher;
+          modules = [
+            ./home/cipher
           ];
         };
       };
