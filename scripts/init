@@ -117,26 +117,26 @@ parse_args() {
                 exit 1
                 ;;
             *)
-                # Positional argument - treat as hostname
-                if [ -z "$HOSTNAME" ]; then
-                    HOSTNAME="$1"
-                else
-                    log "ERROR" "Multiple hostname arguments provided. Use: $0 [options] <hostname>"
-                    exit 1
-                fi
-                shift
+                log "ERROR" "Unexpected argument: $1"
+                log "ERROR" "Use: $0 [--debug] [--dry-run] [--hostname <hostname>]"
+                exit 1
                 ;;
         esac
     done
 }
 
+# Get list of known hostnames
+get_known_hostnames() {
+    echo "enjin-dev yellow4 yellow13 cipher"
+}
+
 # Validate hostname against known hosts
 validate_hostname() {
     if [ -z "$HOSTNAME" ]; then
-        return 0  # No hostname provided, validation skipped
+        return 1  # No hostname provided
     fi
     
-    local known_hosts=("enjin-dev" "yellow4" "yellow13" "cipher")
+    local known_hosts=($(get_known_hostnames))
     local hostname_valid=0
     
     for host in "${known_hosts[@]}"; do
@@ -147,13 +147,64 @@ validate_hostname() {
     done
     
     if [ $hostname_valid -eq 0 ]; then
-        log "ERROR" "Invalid hostname: $HOSTNAME"
-        log "ERROR" "Known hosts are: ${known_hosts[*]}"
-        return 1
+        return 1  # Invalid hostname
     fi
     
     debug_log "Hostname validation passed: $HOSTNAME"
     return 0
+}
+
+# Infer and prompt for hostname if needed
+infer_and_set_hostname() {
+    local known_hosts=($(get_known_hostnames))
+    
+    # Try to infer hostname from system
+    local inferred_hostname
+    inferred_hostname=$(hostname 2>/dev/null || echo "")
+    
+    if [ -n "$inferred_hostname" ]; then
+        debug_log "Inferred hostname from system: $inferred_hostname"
+        
+        # Check if inferred hostname is valid
+        HOSTNAME="$inferred_hostname"
+        if validate_hostname; then
+            log "INFO" "Using inferred hostname: $HOSTNAME"
+            return 0
+        else
+            debug_log "Inferred hostname '$inferred_hostname' is not in known hosts list"
+        fi
+    fi
+    
+    # Prompt user for hostname
+    log "INFO" "Hostname could not be inferred or is not recognized"
+    log "INFO" "Known hostnames are: ${known_hosts[*]}"
+    
+    if [ "$DRY_RUN" = true ]; then
+        log "DRYMODE" "Would prompt user for hostname"
+        # Use first known hostname as placeholder in dry-run
+        HOSTNAME="${known_hosts[0]}"
+        return 0
+    fi
+    
+    local valid_input=0
+    while [ $valid_input -eq 0 ]; do
+        log "INFO" "Please enter a hostname:"
+        read -r user_hostname
+        
+        if [ -z "$user_hostname" ]; then
+            log "ERROR" "Hostname cannot be empty"
+            continue
+        fi
+        
+        HOSTNAME="$user_hostname"
+        if validate_hostname; then
+            valid_input=1
+            log "INFO" "Hostname set to: $HOSTNAME"
+        else
+            log "ERROR" "Invalid hostname: $HOSTNAME"
+            log "ERROR" "Please enter one of the known hostnames: ${known_hosts[*]}"
+        fi
+    done
 }
 
 # Function to install Nix package manager idempotently
@@ -1147,12 +1198,21 @@ add_ssh_key() {
 main() {
     parse_args "$@"
     
-    # Validate hostname if provided
-    if [ -n "$HOSTNAME" ]; then
-        validate_hostname || exit 1
-    fi
-    
     log "INFO" "Starting initialization script"
+    
+    # Infer or prompt for hostname if not provided
+    if [ -z "$HOSTNAME" ]; then
+        infer_and_set_hostname
+    else
+        # Validate provided hostname
+        if ! validate_hostname; then
+            log "ERROR" "Invalid hostname: $HOSTNAME"
+            local known_hosts=($(get_known_hostnames))
+            log "ERROR" "Known hostnames are: ${known_hosts[*]}"
+            exit 1
+        fi
+        debug_log "Using provided hostname: $HOSTNAME"
+    fi
     debug_log "Debug mode enabled"
     
     if [ "$DRY_RUN" = true ]; then
