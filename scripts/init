@@ -136,7 +136,7 @@ validate_hostname() {
         return 0  # No hostname provided, validation skipped
     fi
     
-    local known_hosts=("enjin-dev" "yellow4" "yellow13" "ciper")
+    local known_hosts=("enjin-dev" "yellow4" "yellow13" "cipher")
     local hostname_valid=0
     
     for host in "${known_hosts[@]}"; do
