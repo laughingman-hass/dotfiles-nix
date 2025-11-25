@@ -6,6 +6,13 @@
 }:
 let
   homePath = config.home.homeDirectory;
+
+  catppuccin = pkgs.fetchFromGitHub {
+    owner = "catppuccin";
+    repo = "fish";
+    rev = "main";
+    sha256 = "sha256-Oc0emnIUI4LV7QJLs4B2/FQtCFewRFVp7EDv8GawFsA=";
+  };
 in
 {
   programs.fish = {
@@ -14,10 +21,10 @@ in
       set -U fish_greeting
       ulimit -n unlimited
 
-      set --export NH_FLAKE ${homePath}/code/dotfiles/nix
-      set --export CDPATH . $HOME $HOME/code $HOME/.config
-      set --export EDITOR nvim
-      set --export VISUAL nvim
+        set --export NH_FLAKE ${homePath}/code/dotfiles/nix
+        set --export CDPATH . $HOME $HOME/code $HOME/.config
+        set --export EDITOR nvim
+        set --export VISUAL nvim
 
       # nix store path
       if test -d /run/current-system/sw/bin
@@ -26,7 +33,7 @@ in
 
       # shell prompt
       if type -q starship
-        strship init fish | source
+        starship init fish | source
       end
 
       # direnv
@@ -45,8 +52,8 @@ in
     '';
     shellAliases = {
       ssh = "TERM=xterm-256color command ssh";
-      rebuild = "nh darwin switch";
-      rebuild-home = "nh home switch";
+      resystem = "nh darwin switch";
+      rehome = "nh home switch";
     };
     plugins = [
       {
@@ -58,5 +65,21 @@ in
         src = pkgs.fishPlugins.colored-man-pages.src;
       }
     ];
+  };
+
+  xdg.configFile."fish/conf.d/keybinding.fish" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${config.dotfilesPath}/fish/keybinding.fish";
+    force = true;
+  };
+
+  xdg.configFile."fish/conf.d/fzf.fish" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${config.dotfilesPath}/fish/fzf.fish";
+    force = true;
+  };
+
+  xdg.configFile."fish/themes" = {
+    source = catppuccin + "/themes";
+    recursive = true;
+    force = true;
   };
 }
