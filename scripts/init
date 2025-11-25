@@ -263,28 +263,33 @@ install_nix() {
     fi
 }
 
-# Function to download dotfiles-nix repository as zip archive idempotently
+# Function to clone dotfiles repository idempotently
 clone_dotfiles_nix() {
-    local zip_url="https://git.razgriz.fyi/laughingman-hass/dotfiles-nix/archive/main.zip"
+    local repo_url="https://git.razgriz.fyi/laughingman-hass/dotfiles-nix.git"
     local dest_dir="${HOME}/code/dotfiles/nix"
     
     log "INFO" "Checking dotfiles-nix repository status"
-    debug_log "Checking if dotfiles-nix directory exists"
+    debug_log "Checking if dotfiles-nix repository exists"
     debug_log "Destination: $dest_dir"
     
-    # Check if path exists and handle symlinks
+    # Check if path exists and handle symlinks or git repositories
     if [ -L "$dest_dir" ]; then
-        log "WARN" "dotfiles-nix destination is a symlink at $dest_dir, skipping download"
+        log "WARN" "dotfiles-nix destination is a symlink at $dest_dir, skipping clone"
         debug_log "Symlink found at $dest_dir"
         return 0
     elif [ -d "$dest_dir" ]; then
-        log "WARN" "dotfiles-nix directory already exists at $dest_dir, skipping download"
-        debug_log "Directory found at $dest_dir"
-        return 0
+        if [ -d "$dest_dir/.git" ]; then
+            log "WARN" "dotfiles-nix repository already exists at $dest_dir, skipping clone"
+            debug_log "Git repository found at $dest_dir"
+            return 0
+        else
+            log "ERROR" "Directory $dest_dir exists but is not a git repository"
+            return 1
+        fi
     fi
     
-    log "INFO" "Downloading dotfiles-nix repository"
-    debug_log "Zip URL: $zip_url"
+    log "INFO" "Cloning dotfiles-nix repository"
+    debug_log "Repository URL: $repo_url"
     debug_log "Creating parent directory if needed"
     
     # Ensure parent directory exists
@@ -296,84 +301,15 @@ clone_dotfiles_nix() {
         debug_log "Parent directory already exists: $parent_dir"
     fi
     
-    # Create temporary directory for download
-    local tmp_dir
-    tmp_dir=$(mktemp -d -t dotfiles-nix-download.XXXXXXXXXX || echo "")
-    if [ -z "$tmp_dir" ]; then
-        log "ERROR" "Failed to create temporary directory for download"
-        return 1
-    fi
-    
-    local zip_file="${tmp_dir}/dotfiles-nix.zip"
-    local extract_dir="${tmp_dir}/extract"
+    local clone_cmd="git clone $repo_url $dest_dir"
     
     if [ "$DRY_RUN" = true ]; then
-        log "DRYMODE" "Would download: $zip_url"
-        log "DRYMODE" "Would extract to: $dest_dir"
+        log "DRYMODE" "Would run: $clone_cmd"
         return 0
     else
-        debug_log "Downloading zip file to temporary location"
-        
-        # Download the zip file
-        set +e
-        if command -v curl >/dev/null 2>&1; then
-            curl -fsSL "$zip_url" -o "$zip_file"
-        elif command -v wget >/dev/null 2>&1; then
-            wget "$zip_url" -O "$zip_file"
-        else
-            log "ERROR" "Neither curl nor wget is available for downloading"
-            rm -rf "$tmp_dir"
-            return 1
-        fi
-        local download_exit=$?
-        set -e
-        
-        if [ $download_exit -ne 0 ] || [ ! -f "$zip_file" ]; then
-            log "ERROR" "Failed to download dotfiles-nix zip file"
-            rm -rf "$tmp_dir"
-            return 1
-        fi
-        
-        debug_log "Extracting zip file"
-        
-        # Extract the zip file
-        run_system_cmd mkdir -p "$extract_dir"
-        set +e
-        if command -v unzip >/dev/null 2>&1; then
-            unzip -q "$zip_file" -d "$extract_dir"
-        else
-            log "ERROR" "unzip command is not available for extraction"
-            rm -rf "$tmp_dir"
-            return 1
-        fi
-        local extract_exit=$?
-        set -e
-        
-        if [ $extract_exit -ne 0 ]; then
-            log "ERROR" "Failed to extract zip file"
-            rm -rf "$tmp_dir"
-            return 1
-        fi
-        
-        # Find the extracted directory (usually dotfiles-nix-main)
-        local extracted_subdir
-        extracted_subdir=$(find "$extract_dir" -maxdepth 1 -type d ! -path "$extract_dir" | head -n1)
-        
-        if [ -z "$extracted_subdir" ] || [ ! -d "$extracted_subdir" ]; then
-            log "ERROR" "Failed to find extracted directory in zip file"
-            rm -rf "$tmp_dir"
-            return 1
-        fi
-        
-        debug_log "Moving extracted files to destination"
-        
-        # Move contents to destination
-        run_system_cmd mv "$extracted_subdir" "$dest_dir"
-        
-        # Cleanup temporary directory
-        rm -rf "$tmp_dir"
-        
-        log "INFO" "dotfiles-nix repository downloaded and extracted successfully"
+        debug_log "Running git clone command"
+        run_system_cmd git clone "$repo_url" "$dest_dir"
+        log "INFO" "dotfiles-nix repository cloned successfully"
     fi
 }
 
@@ -1330,6 +1266,8 @@ main() {
     
     clone_dotfiles_nix
     
+    clone_dotfiles_nvim
+    
     enable_filevault
     
     # Restart computer if FileVault was enabled and encryption completed
@@ -1370,8 +1308,6 @@ main() {
     else
         debug_log "Hostname not provided, skipping Nix system build"
     fi
-
-    clone_dotfiles_nvim
 
     install_rosetta
     
