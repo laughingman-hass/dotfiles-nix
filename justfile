@@ -13,3 +13,6 @@ rebuild: system home
 
 script:
     ./scripts/init $(hostname)
+
+script-debug:
+    ./scripts/init $(hostname) --debug

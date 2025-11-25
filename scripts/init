@@ -744,7 +744,17 @@ install_mas_apps() {
                 log "DRYMODE" "Would run: $xcodes_cmd"
             else
                 debug_log "Running xcodes install command"
-                run_system_cmd $xcodes_cmd
+                # Execute directly since xcodes is a long-running command
+                set +e
+                eval "$xcodes_cmd"
+                local xcodes_exit=$?
+                set -e
+                
+                if [ $xcodes_exit -ne 0 ]; then
+                    log "ERROR" "Xcode installation failed or was interrupted"
+                    debug_log "xcodes install exited with code: $xcodes_exit"
+                    return 1
+                fi
                 log "INFO" "Xcode installation completed"
             fi
         fi
