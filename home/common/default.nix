@@ -11,7 +11,11 @@
 
   imports = [
     ./base.nix
+    ./direnv.nix
     ./fish.nix
+    ./git.nix
+    ./ripgrep.nix
     ./ssh.nix
+    ./starship.nix
   ];
 }
