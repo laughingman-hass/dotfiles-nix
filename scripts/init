@@ -698,7 +698,7 @@ install_rosetta() {
         return 0
     else
         debug_log "Running Rosetta installation command"
-        run_system_cmd "$install_cmd"
+        run_system_cmd $install_cmd
         log "INFO" "Rosetta installation completed"
     fi
 }
