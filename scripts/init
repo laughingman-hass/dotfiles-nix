@@ -844,15 +844,15 @@ install_mas_apps() {
 update_git_remotes() {
     log "INFO" "Checking git remote URLs"
     
-    # Define repositories: directory:ssh_url
+    # Define repositories: directory|ssh_url (using | as separator to avoid conflict with : in SSH URLs)
     local repos=(
-        "${HOME}/code/dotfiles/nix:git@git.razgriz.wtf:laughingman-hass/dotfiles-nix.git"
-        "${HOME}/code/dotfiles/nvim:git@git.razgriz.wtf:laughingman-hass/dotfiles-nvim.git"
+        "${HOME}/code/dotfiles/nix|git@git.razgriz.wtf:laughingman-hass/dotfiles-nix.git"
+        "${HOME}/code/dotfiles/nvim|git@git.razgriz.wtf:laughingman-hass/dotfiles-nvim.git"
     )
     
     for repo_entry in "${repos[@]}"; do
-        local repo_dir="${repo_entry%%:*}"
-        local ssh_url="${repo_entry##*:}"
+        local repo_dir="${repo_entry%%|*}"
+        local ssh_url="${repo_entry##*|}"
         
         debug_log "Checking git remote for: $repo_dir"
         

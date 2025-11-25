@@ -10,3 +10,6 @@ home:
     nh home switch .
 
 rebuild: system home
+
+script:
+    ./scripts/init $(hostname)
