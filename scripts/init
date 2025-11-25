@@ -263,6 +263,63 @@ install_nix() {
     fi
 }
 
+# Function to ensure git is available
+ensure_git() {
+    log "INFO" "Checking if git is available"
+    debug_log "Checking for git command"
+    
+    if command -v git >/dev/null 2>&1; then
+        log "INFO" "git is already available"
+        debug_log "git command found: $(which git)"
+        return 0
+    fi
+    
+    log "INFO" "git is not available, installing Xcode command line tools"
+    debug_log "git command not found, installing via xcode-select"
+    
+    local install_cmd="xcode-select --install"
+    
+    if [ "$DRY_RUN" = true ]; then
+        log "DRYMODE" "Would run: $install_cmd"
+        return 0
+    else
+        debug_log "Running: $install_cmd"
+        # xcode-select --install will prompt the user interactively
+        # It returns 0 if already installed, 1 if user cancels, or starts installation
+        set +e
+        run_system_cmd $install_cmd
+        local install_exit=$?
+        set -e
+        
+        if [ $install_exit -eq 0 ]; then
+            log "INFO" "Xcode command line tools installation initiated"
+            log "INFO" "Please complete the installation in the popup window, then re-run this script"
+            log "INFO" "Waiting for git to become available..."
+            
+            # Wait for git to become available (with timeout)
+            local max_wait=300  # 5 minutes max wait
+            local waited=0
+            while [ $waited -lt $max_wait ]; do
+                if command -v git >/dev/null 2>&1; then
+                    log "INFO" "git is now available"
+                    debug_log "git command found after waiting: $(which git)"
+                    return 0
+                fi
+                sleep 5
+                waited=$((waited + 5))
+                debug_log "Waiting for git... (${waited}s/${max_wait}s)"
+            done
+            
+            log "ERROR" "git did not become available within ${max_wait} seconds"
+            log "ERROR" "Please ensure Xcode command line tools installation completes, then re-run this script"
+            return 1
+        else
+            log "ERROR" "Failed to initiate Xcode command line tools installation"
+            return 1
+        fi
+    fi
+}
+
 # Function to clone dotfiles repository idempotently
 clone_dotfiles_nix() {
     local repo_url="https://git.razgriz.fyi/laughingman-hass/dotfiles-nix.git"
@@ -1263,6 +1320,8 @@ main() {
     add_ssh_key "$public_key"
     
     install_nix
+    
+    ensure_git
     
     clone_dotfiles_nix
     
