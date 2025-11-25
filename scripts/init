@@ -571,6 +571,7 @@ build_nix_system() {
     if [ $just_available -eq 0 ] && [ $nh_available -eq 0 ]; then
         log "WARN" "System is already built by nix, use the just commands to rebuild"
         debug_log "Both 'just' and 'nh' commands are available, skipping build"
+        NIX_BUILD_COMPLETED=0  # Build was skipped, no restart needed
         return 0
     fi
     
@@ -600,12 +601,14 @@ build_nix_system() {
     
     if [ "$DRY_RUN" = true ]; then
         log "DRYMODE" "Would run: $full_cmd"
+        NIX_BUILD_COMPLETED=0  # Dry-run, no actual build
         return 0
     else
         debug_log "Running Nix system build command"
         # Change to dotfiles directory and run the build
         (cd "$dotfiles_dir" && "$nix_shell_cmd" --run "$build_cmd")
         log "INFO" "Nix system build completed"
+        NIX_BUILD_COMPLETED=1  # Build actually ran, restart needed
     fi
 }
 
@@ -747,8 +750,9 @@ main() {
         log "INFO" "Dry-run mode enabled - no system changes will be made"
     fi
     
-    # Initialize FileVault restart flag
+    # Initialize restart flags
     FILEVAULT_RESTART_NEEDED=0
+    NIX_BUILD_COMPLETED=0
     
     local public_key="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPO/w5WTaU0WcTLMXhM1OSdqzJ70+GdxnHQIhHklLK6s"
     
@@ -789,6 +793,14 @@ main() {
             check_nix_daemon
             if [ $? -eq 0 ]; then
                 build_nix_system
+                
+                # Restart if build actually completed (not skipped)
+                if [ "${NIX_BUILD_COMPLETED:-0}" -eq 1 ]; then
+                    log "INFO" "Nix system build completed, restarting before shell change"
+                    restart_computer
+                    # Script will exit here due to restart, shell change will run after reboot
+                    exit 0
+                fi
                 
                 # Change default shell to fish after system build
                 change_default_shell
