@@ -10,6 +10,16 @@
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
 
     neovim-nightly-overlay.url = "github:nix-community/neovim-nightly-overlay";
+
+    nix-homebrew.url = "github:zhaofengli/nix-homebrew";
+    homebrew-core = {
+      url = "github:homebrew/homebrew-core";
+      flake = false;
+    };
+    homebrew-cask = {
+      url = "github:homebrew/homebrew-cask";
+      flake = false;
+    };
   };
 
   outputs =
@@ -19,6 +29,9 @@
       flake-utils,
       nix-darwin,
       home-manager,
+      nix-homebrew,
+      homebrew-core,
+      homebrew-cask,
       ...
     }@inputs:
     let
@@ -30,7 +43,10 @@
       myPackages = flake-utils.lib.eachDefaultSystem (
         system:
         let
-          pkgs = nixpkgs.legacyPackages.${system};
+          pkgs = import nixpkgs {
+            inherit system;
+            config.allowUnfree = true;
+          };
         in
         import ./pkgs { inherit pkgs; }
       );
@@ -45,6 +61,48 @@
           ;
         myPkgs = myPackages.${configVars.system};
       };
+
+      mkDarwinHost =
+        name: configVar:
+        lib.darwinSystem {
+          specialArgs = hostArgs configVar;
+          modules = [
+            ./hosts/${name}
+            { nixpkgs.config.allowUnfree = true; }
+            nix-homebrew.darwinModules.nix-homebrew
+            {
+              nix-homebrew = {
+                enable = true;
+                enableRosetta = true;
+                user = configVar.user;
+                taps = {
+                  "homebrew/homebrew-core" = homebrew-core;
+                  "homebrew/homebrew-cask" = homebrew-cask;
+                };
+                mutableTaps = false;
+              };
+            }
+            (
+              { config, ... }:
+              {
+                homebrew.taps = builtins.attrNames config.nix-homebrew.taps;
+              }
+            )
+          ];
+        };
+
+      mkHomeConfig =
+        hostname: configVar:
+        home-manager.lib.homeManagerConfiguration {
+          pkgs = import nixpkgs {
+            system = configVar.system;
+            config.allowUnfree = true;
+          };
+          extraSpecialArgs = hostArgs configVar;
+          modules = [
+            ./home/${hostname}
+          ];
+        };
 
     in
     flake-utils.lib.eachDefaultSystem (
@@ -61,52 +119,15 @@
     )
     // {
       darwinConfigurations = {
-        enjin-dev = lib.darwinSystem {
-          specialArgs = hostArgs configVars.enjin-dev;
-          modules = [
-            ./hosts/enjin-dev
-          ];
-        };
-
-        yellow4 = lib.darwinSystem {
-          specialArgs = hostArgs configVars.yellow4;
-          modules = [
-            ./hosts/yellow4
-          ];
-        };
-
-        cipher = lib.darwinSystem {
-          specialArgs = hostArgs configVars.cipher;
-          modules = [
-            ./hosts/cipher
-          ];
-        };
+        enjin-dev = mkDarwinHost "enjin-dev" configVars.enjin-dev;
+        yellow4 = mkDarwinHost "yellow4" configVars.yellow4;
+        cipher = mkDarwinHost "cipher" configVars.cipher;
       };
 
       homeConfigurations = {
-        "admin@enjin-dev" = home-manager.lib.homeManagerConfiguration {
-          pkgs = nixpkgs.legacyPackages.${configVars.enjin-dev.system};
-          extraSpecialArgs = hostArgs configVars.enjin-dev;
-          modules = [
-            ./home/enjin-dev
-          ];
-        };
-
-        "hass@yellow4" = home-manager.lib.homeManagerConfiguration {
-          pkgs = nixpkgs.legacyPackages.${configVars.yellow4.system};
-          extraSpecialArgs = hostArgs configVars.yellow4;
-          modules = [
-            ./home/yellow4
-          ];
-        };
-
-        "hass@cipher" = home-manager.lib.homeManagerConfiguration {
-          pkgs = nixpkgs.legacyPackages.${configVars.cipher.system};
-          extraSpecialArgs = hostArgs configVars.cipher;
-          modules = [
-            ./home/cipher
-          ];
-        };
+        "admin@enjin-dev" = mkHomeConfig "enjin-dev" configVars.enjin-dev;
+        "hass@yellow4" = mkHomeConfig "yellow4" configVars.yellow4;
+        "hass@cipher" = mkHomeConfig "cipher" configVars.cipher;
       };
     };
 }

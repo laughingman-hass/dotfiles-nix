@@ -11,6 +11,7 @@
     "root"
     configVars.user
   ];
+  homebrew.enable = true;
 
   system.primaryUser = configVars.user;
 
@@ -31,6 +32,8 @@
     jujutsu
     just
     nh
+
+    _1password-cli
   ];
 
   networking = {
