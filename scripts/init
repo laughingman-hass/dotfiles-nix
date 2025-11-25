@@ -703,6 +703,143 @@ install_rosetta() {
     fi
 }
 
+# Function to install Mac App Store applications
+install_mas_apps() {
+    log "INFO" "Checking Mac App Store installation tools"
+    
+    # Check if mas command is available
+    set +e
+    command -v mas >/dev/null 2>&1
+    local mas_available=$?
+    set -e
+    
+    # Check if xcodes command is available for installing Xcode
+    set +e
+    command -v xcodes >/dev/null 2>&1
+    local xcodes_available=$?
+    set -e
+    
+    # Install Xcode if xcodes is available
+    if [ $xcodes_available -eq 0 ]; then
+        log "INFO" "Checking Xcode installation status"
+        debug_log "xcodes command found, checking for existing installations"
+        
+        # Check if Xcode is already installed
+        set +e
+        local installed_output
+        installed_output=$(xcodes installed 2>/dev/null)
+        local installed_check=$?
+        set -e
+        
+        if [ $installed_check -eq 0 ] && [ -n "$installed_output" ]; then
+            log "WARN" "Xcode is already installed, skipping installation"
+            debug_log "Existing Xcode installation found: $installed_output"
+        else
+            log "INFO" "Installing latest Xcode"
+            debug_log "No existing Xcode installation found, proceeding with installation"
+            
+            local xcodes_cmd="xcodes install --latest --experimental-unxip"
+            
+            if [ "$DRY_RUN" = true ]; then
+                log "DRYMODE" "Would run: $xcodes_cmd"
+            else
+                debug_log "Running xcodes install command"
+                run_system_cmd $xcodes_cmd
+                log "INFO" "Xcode installation completed"
+            fi
+        fi
+    else
+        log "WARN" "xcodes command not available, skipping Xcode installation"
+        debug_log "xcodes command not found in PATH"
+    fi
+    
+    # Install mas command if not available (requires Xcode to be installed first)
+    if [ $mas_available -ne 0 ]; then
+        log "INFO" "Installing mas command"
+        debug_log "mas command not found, checking if Homebrew is available"
+        
+        # Check if brew command is available
+        set +e
+        command -v brew >/dev/null 2>&1
+        local brew_available=$?
+        set -e
+        
+        if [ $brew_available -eq 0 ]; then
+            local mas_install_cmd="brew install mas --HEAD"
+            
+            if [ "$DRY_RUN" = true ]; then
+                log "DRYMODE" "Would run: $mas_install_cmd"
+            else
+                debug_log "Running mas installation command"
+                run_system_cmd $mas_install_cmd
+                log "INFO" "mas installation completed"
+            fi
+        else
+            log "WARN" "Homebrew not available, cannot install mas command"
+            debug_log "brew command not found in PATH"
+            return 0
+        fi
+    else
+        debug_log "mas command already available, skipping installation"
+    fi
+    
+    # Verify mas is now available before installing apps
+    set +e
+    command -v mas >/dev/null 2>&1
+    mas_available=$?
+    set -e
+    
+    if [ $mas_available -ne 0 ]; then
+        log "WARN" "mas command still not available, skipping Mac App Store app installation"
+        debug_log "mas command not found in PATH after installation attempt"
+        return 0
+    fi
+    
+    log "INFO" "Installing Mac App Store applications"
+    
+    # Define apps to install: app_name:app_id
+    local apps=("Dropover:1355679052" "Lungo:1263070803")
+    
+    # Get list of installed apps
+    set +e
+    local installed_apps
+    installed_apps=$(mas list 2>/dev/null)
+    local mas_list_check=$?
+    set -e
+    
+    if [ $mas_list_check -ne 0 ]; then
+        log "WARN" "Failed to get list of installed apps, skipping app installation"
+        debug_log "mas list command failed"
+        return 0
+    fi
+    
+    for app_entry in "${apps[@]}"; do
+        local app_name="${app_entry%%:*}"
+        local app_id="${app_entry##*:}"
+        
+        debug_log "Checking installation status for $app_name (ID: $app_id)"
+        
+        # Check if app is already installed by searching for the app ID in mas list output
+        if echo "$installed_apps" | grep -q "^$app_id"; then
+            log "WARN" "$app_name is already installed, skipping"
+            debug_log "App $app_name (ID: $app_id) found in installed apps list"
+            continue
+        fi
+        
+        log "INFO" "Installing $app_name (ID: $app_id)"
+        
+        local mas_install_cmd="sudo mas install $app_id"
+        
+        if [ "$DRY_RUN" = true ]; then
+            log "DRYMODE" "Would run: $mas_install_cmd"
+        else
+            debug_log "Running mas install command for $app_name"
+            run_system_cmd $mas_install_cmd
+            log "INFO" "$app_name installation completed"
+        fi
+    done
+}
+
 # Function to restart the computer
 restart_computer() {
     local restart_cmd="sudo shutdown -r +2sec"
@@ -844,6 +981,8 @@ main() {
     fi
     
     install_rosetta
+    
+    install_mas_apps
     
     log "INFO" "Initialization script completed"
 }
