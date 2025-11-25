@@ -12,5 +12,6 @@
   imports = [
     ./base.nix
     ./fish.nix
+    ./ssh.nix
   ];
 }
