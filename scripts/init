@@ -840,6 +840,65 @@ install_mas_apps() {
     done
 }
 
+# Function to update git remote URLs to SSH
+update_git_remotes() {
+    log "INFO" "Checking git remote URLs"
+    
+    # Define repositories: directory:ssh_url
+    local repos=(
+        "${HOME}/code/dotfiles/nix:git@git.razgriz.wtf:laughingman-hass/dotfiles-nix.git"
+        "${HOME}/code/dotfiles/nvim:git@git.razgriz.wtf:laughingman-hass/dotfiles-nvim.git"
+    )
+    
+    for repo_entry in "${repos[@]}"; do
+        local repo_dir="${repo_entry%%:*}"
+        local ssh_url="${repo_entry##*:}"
+        
+        debug_log "Checking git remote for: $repo_dir"
+        
+        # Check if directory exists and is a git repository
+        if [ ! -d "$repo_dir" ] || [ ! -d "$repo_dir/.git" ]; then
+            debug_log "Repository not found or not a git repo: $repo_dir, skipping"
+            continue
+        fi
+        
+        # Get current remote URL
+        set +e
+        local current_url
+        current_url=$(cd "$repo_dir" && git remote get-url origin 2>/dev/null)
+        local git_check=$?
+        set -e
+        
+        if [ $git_check -ne 0 ]; then
+            log "WARN" "Failed to get remote URL for $repo_dir, skipping"
+            debug_log "git remote get-url failed for $repo_dir"
+            continue
+        fi
+        
+        debug_log "Current remote URL: $current_url"
+        debug_log "Target SSH URL: $ssh_url"
+        
+        # Check if remote URL is already set to SSH URL (idempotent check)
+        if [ "$current_url" = "$ssh_url" ]; then
+            log "WARN" "Remote URL already set to SSH for $(basename "$repo_dir"), skipping"
+            debug_log "Remote URL matches target SSH URL"
+            continue
+        fi
+        
+        log "INFO" "Updating remote URL to SSH for $(basename "$repo_dir")"
+        
+        local set_url_cmd="git remote set-url origin $ssh_url"
+        
+        if [ "$DRY_RUN" = true ]; then
+            log "DRYMODE" "Would run (in $repo_dir): $set_url_cmd"
+        else
+            debug_log "Running git remote set-url command"
+            (cd "$repo_dir" && git remote set-url origin "$ssh_url")
+            log "INFO" "Remote URL updated successfully for $(basename "$repo_dir")"
+        fi
+    done
+}
+
 # Function to get SSH keys from 1Password
 get_ssh_keys() {
     log "INFO" "Checking 1Password CLI (op) configuration"
@@ -1104,6 +1163,8 @@ main() {
     install_mas_apps
     
     get_ssh_keys
+    
+    update_git_remotes
     
     log "INFO" "Initialization script completed"
 }
