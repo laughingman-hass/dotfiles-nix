@@ -77,6 +77,11 @@ in
     force = true;
   };
 
+  xdg.configFile."fish/conf.d/local.fish" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${config.dotfilesPath}/fish/${configVars.hostname}.fish";
+    force = true;
+  };
+
   xdg.configFile."fish/themes" = {
     source = catppuccin + "/themes";
     recursive = true;
