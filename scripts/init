@@ -899,6 +899,59 @@ update_git_remotes() {
     done
 }
 
+# Function to initialize jj (Jujutsu) for repositories
+init_jj_repos() {
+    log "INFO" "Checking jj initialization status"
+    
+    # Check if jj command is available
+    set +e
+    command -v jj >/dev/null 2>&1
+    local jj_available=$?
+    set -e
+    
+    if [ $jj_available -ne 0 ]; then
+        log "WARN" "jj command not available, skipping jj initialization"
+        debug_log "jj command not found in PATH"
+        return 0
+    fi
+    
+    # Define repositories to initialize
+    local repos=(
+        "${HOME}/code/dotfiles/nix"
+        "${HOME}/code/dotfiles/nvim"
+    )
+    
+    for repo_dir in "${repos[@]}"; do
+        debug_log "Checking jj initialization for: $repo_dir"
+        
+        # Check if directory exists and is a git repository
+        if [ ! -d "$repo_dir" ] || [ ! -d "$repo_dir/.git" ]; then
+            debug_log "Repository not found or not a git repo: $repo_dir, skipping"
+            continue
+        fi
+        
+        # Check if jj is already initialized (idempotent check)
+        # jj creates a .jj directory when initialized
+        if [ -d "$repo_dir/.jj" ]; then
+            log "WARN" "jj already initialized for $(basename "$repo_dir"), skipping"
+            debug_log ".jj directory found in $repo_dir"
+            continue
+        fi
+        
+        log "INFO" "Initializing jj for $(basename "$repo_dir")"
+        
+        local jj_init_cmd="jj git init --colocate"
+        
+        if [ "$DRY_RUN" = true ]; then
+            log "DRYMODE" "Would run (in $repo_dir): $jj_init_cmd"
+        else
+            debug_log "Running jj git init command"
+            (cd "$repo_dir" && jj git init --colocate)
+            log "INFO" "jj initialized successfully for $(basename "$repo_dir")"
+        fi
+    done
+}
+
 # Function to get SSH keys from 1Password
 get_ssh_keys() {
     log "INFO" "Checking 1Password CLI (op) configuration"
@@ -1165,6 +1218,8 @@ main() {
     get_ssh_keys
     
     update_git_remotes
+    
+    init_jj_repos
     
     log "INFO" "Initialization script completed"
 }
