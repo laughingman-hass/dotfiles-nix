@@ -17,4 +17,13 @@
     hostname = "yellow4";
     system = "aarch64-darwin";
   };
+
+  cipher = {
+    theme = "Dark";
+    dockAutohide = false;
+    dockOrientation = "right";
+    user = "hass";
+    hostname = "yellow4";
+    system = "aarch64-darwin";
+  };
 }
