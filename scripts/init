@@ -652,6 +652,49 @@ change_default_shell() {
     fi
 }
 
+# Function to install macOS Rosetta idempotently
+install_rosetta() {
+    log "INFO" "Checking Rosetta installation status"
+    
+    # Check if we're on Apple Silicon (arm64)
+    local arch
+    arch=$(uname -m)
+    
+    if [ "$arch" != "arm64" ]; then
+        debug_log "System architecture is $arch, Rosetta not needed (only required on Apple Silicon)"
+        return 0
+    fi
+    
+    debug_log "System architecture is $arch, checking if Rosetta is installed"
+    
+    # Check if Rosetta is already installed
+    # Try to run an x86_64 command to see if Rosetta is available
+    set +e
+    arch -x86_64 /usr/bin/true >/dev/null 2>&1
+    local rosetta_available=$?
+    set -e
+    
+    if [ $rosetta_available -eq 0 ]; then
+        log "WARN" "Rosetta is already installed, skipping installation"
+        debug_log "Rosetta check: already installed"
+        return 0
+    fi
+    
+    log "INFO" "Installing Rosetta"
+    debug_log "Rosetta not found, proceeding with installation"
+    
+    local install_cmd="softwareupdate --install-rosetta --agree-to-license"
+    
+    if [ "$DRY_RUN" = true ]; then
+        log "DRYMODE" "Would run: $install_cmd"
+        return 0
+    else
+        debug_log "Running Rosetta installation command"
+        run_system_cmd "$install_cmd"
+        log "INFO" "Rosetta installation completed"
+    fi
+}
+
 # Function to restart the computer
 restart_computer() {
     local restart_cmd="sudo shutdown -r +2sec"
@@ -791,6 +834,8 @@ main() {
     else
         debug_log "Hostname not provided, skipping Nix system build"
     fi
+    
+    install_rosetta
     
     log "INFO" "Initialization script completed"
 }
