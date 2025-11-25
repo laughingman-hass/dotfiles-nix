@@ -23,7 +23,7 @@
     dockAutohide = false;
     dockOrientation = "right";
     user = "hass";
-    hostname = "yellow4";
+    hostname = "cipher";
     system = "aarch64-darwin";
   };
 }
