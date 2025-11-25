@@ -193,8 +193,12 @@ clone_dotfiles_nix() {
     debug_log "Checking if dotfiles-nix repository exists"
     debug_log "Destination: $dest_dir"
     
-    # Check if directory exists and is a git repository
-    if [ -d "$dest_dir" ]; then
+    # Check if path exists and handle symlinks or git repositories
+    if [ -L "$dest_dir" ]; then
+        log "WARN" "dotfiles-nix destination is a symlink at $dest_dir, skipping clone"
+        debug_log "Symlink found at $dest_dir"
+        return 0
+    elif [ -d "$dest_dir" ]; then
         if [ -d "$dest_dir/.git" ]; then
             log "WARN" "dotfiles-nix repository already exists at $dest_dir, skipping clone"
             debug_log "Git repository found at $dest_dir"
@@ -239,8 +243,12 @@ clone_dotfiles_nvim() {
     debug_log "Checking if dotfiles-nvim repository exists"
     debug_log "Destination: $dest_dir"
     
-    # Check if directory exists and is a git repository
-    if [ -d "$dest_dir" ]; then
+    # Check if path exists and handle symlinks or git repositories
+    if [ -L "$dest_dir" ]; then
+        log "WARN" "dotfiles-nvim destination is a symlink at $dest_dir, skipping clone"
+        debug_log "Symlink found at $dest_dir"
+        return 0
+    elif [ -d "$dest_dir" ]; then
         if [ -d "$dest_dir/.git" ]; then
             log "WARN" "dotfiles-nvim repository already exists at $dest_dir, skipping clone"
             debug_log "Git repository found at $dest_dir"
