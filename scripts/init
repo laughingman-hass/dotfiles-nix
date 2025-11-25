@@ -513,10 +513,18 @@ restore_shell_configs() {
     for file in "${files[@]}"; do
         local original_file="/etc/$file"
         local backup_file="/etc/$file.backup-before-nix"
+        local nix_darwin_file="/etc/$file.before-nix-darwin"
         
         debug_log "Checking $file restoration status"
         
-        # Check if backup file exists
+        # Check if .before-nix-darwin file exists - if so, no restore needed
+        if [ -f "$nix_darwin_file" ]; then
+            log "WARN" "$file has .before-nix-darwin backup, restore not required, skipping"
+            debug_log ".before-nix-darwin file found: $nix_darwin_file"
+            continue
+        fi
+        
+        # Check if .backup-before-nix file exists
         if [ ! -f "$backup_file" ]; then
             debug_log "Backup file not found: $backup_file, skipping restore"
             continue
