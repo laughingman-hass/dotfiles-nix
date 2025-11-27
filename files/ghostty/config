@@ -33,4 +33,3 @@ cursor-style-blink = true
 background-opacity = 0.9
 background-blur = true
 
-config-file = local.config
