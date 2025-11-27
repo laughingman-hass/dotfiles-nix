@@ -736,6 +736,57 @@ build_nix_system() {
     fi
 }
 
+# Function to build Nix home configuration
+build_home() {
+    log "INFO" "Preparing to build Nix home configuration"
+    
+    # Check if nh command is available (should be after system build)
+    set +e
+    command -v nh >/dev/null 2>&1
+    local nh_available=$?
+    set -e
+    
+    if [ $nh_available -ne 0 ]; then
+        log "WARN" "nh command not available, skipping home build. Run system build first."
+        debug_log "nh command not found, home build requires system build first"
+        return 0
+    fi
+    
+    # Check if home is already built (config.fish is a symlink)
+    local fish_config="${HOME}/.config/fish/config.fish"
+    if [ -L "$fish_config" ]; then
+        log "WARN" "Home configuration is already built (config.fish is a symlink), use nh home switch to rebuild"
+        debug_log "config.fish is already a symlink, skipping home build"
+        return 0
+    fi
+    
+    local dotfiles_dir="${HOME}/code/dotfiles/nix"
+    local build_cmd="nh home switch ."
+    
+    debug_log "Preparing to build Nix home configuration"
+    debug_log "Dotfiles directory: $dotfiles_dir"
+    
+    # Check if dotfiles directory exists
+    if [ ! -d "$dotfiles_dir" ]; then
+        log "ERROR" "Dotfiles directory not found: $dotfiles_dir"
+        return 1
+    fi
+    
+    log "INFO" "Building Nix home configuration"
+    
+    local full_cmd="cd $dotfiles_dir && $build_cmd"
+    
+    if [ "$DRY_RUN" = true ]; then
+        log "DRYMODE" "Would run: $full_cmd"
+        return 0
+    else
+        debug_log "Running Nix home build command"
+        # Change to dotfiles directory and run the build
+        (cd "$dotfiles_dir" && $build_cmd)
+        log "INFO" "Nix home build completed"
+    fi
+}
+
 # Function to change default shell to fish idempotently
 change_default_shell() {
     log "INFO" "Checking default shell configuration"
@@ -1446,6 +1497,8 @@ main() {
             if [ $? -eq 0 ]; then
                 build_nix_system
                 
+                build_home
+
                 # Restart if build actually completed (not skipped)
                 if [ "${NIX_BUILD_COMPLETED:-0}" -eq 1 ]; then
                     log "INFO" "Nix system build completed, restarting before shell change"
