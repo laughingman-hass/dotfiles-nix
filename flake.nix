@@ -20,6 +20,11 @@
       url = "github:homebrew/homebrew-cask";
       flake = false;
     };
+
+    fenix = {
+      url = "github:nix-community/fenix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -32,6 +37,7 @@
       nix-homebrew,
       homebrew-core,
       homebrew-cask,
+      fenix,
       ...
     }@inputs:
     let
