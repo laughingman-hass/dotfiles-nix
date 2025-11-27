@@ -18,6 +18,15 @@
     system = "aarch64-darwin";
   };
 
+  yellow13 = {
+    theme = "Dark";
+    dockAutohide = true;
+    dockOrientation = "left";
+    user = "hass";
+    hostname = "yellow13";
+    system = "aarch64-darwin";
+  };
+
   cipher = {
     theme = "Dark";
     dockAutohide = false;

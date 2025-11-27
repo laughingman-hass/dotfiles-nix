@@ -127,12 +127,14 @@
       darwinConfigurations = {
         enjin-dev = mkDarwinHost "enjin-dev" configVars.enjin-dev;
         yellow4 = mkDarwinHost "yellow4" configVars.yellow4;
+        yellow13 = mkDarwinHost "yellow13" configVars.yellow13;
         cipher = mkDarwinHost "cipher" configVars.cipher;
       };
 
       homeConfigurations = {
         "admin@enjin-dev" = mkHomeConfig "enjin-dev" configVars.enjin-dev;
         "hass@yellow4" = mkHomeConfig "yellow4" configVars.yellow4;
+        "hass@yellow13" = mkHomeConfig "yellow13" configVars.yellow13;
         "hass@cipher" = mkHomeConfig "cipher" configVars.cipher;
       };
     };
