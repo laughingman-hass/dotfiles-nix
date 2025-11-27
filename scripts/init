@@ -18,1521 +18,1520 @@ RESET='\033[0m'
 
 # Logging functions
 log() {
-    local level="$1"
-    shift
-    local message="$*"
-    local timestamp=$(date +"%H:%M:%S")
-    
-    # Truncate level to 4 characters for display
-    local display_level="${level:0:4}"
-    
-    # Color the timestamp grey and level based on type
-    case "$level" in
-        INFO)
-            echo -e "${GRAY}${timestamp}${RESET} ${GREEN}${display_level}${RESET} ${message}"
-            ;;
-        DEBUG)
-            echo -e "${GRAY}${timestamp}${RESET} ${PURPLE}${display_level}${RESET} ${message}"
-            ;;
-        ERROR)
-            echo -e "${GRAY}${timestamp}${RESET} ${RED}${display_level}${RESET} ${message}"
-            ;;
-        DRYMODE)
-            echo -e "${GRAY}${timestamp}${RESET} ${ORANGE}${display_level}${RESET} ${message}"
-            ;;
-        WARN)
-            echo -e "${GRAY}${timestamp}${RESET} ${BLUE}${display_level}${RESET} ${message}"
-            ;;
-        *)
-            echo -e "${GRAY}${timestamp}${RESET} ${display_level} ${message}"
-            ;;
-    esac
+	local level="$1"
+	shift
+	local message="$*"
+	local timestamp=$(date +"%H:%M:%S")
+
+	# Truncate level to 4 characters for display
+	local display_level="${level:0:4}"
+
+	# Color the timestamp grey and level based on type
+	case "$level" in
+	INFO)
+		echo -e "${GRAY}${timestamp}${RESET} ${GREEN}${display_level}${RESET} ${message}"
+		;;
+	DEBUG)
+		echo -e "${GRAY}${timestamp}${RESET} ${PURPLE}${display_level}${RESET} ${message}"
+		;;
+	ERROR)
+		echo -e "${GRAY}${timestamp}${RESET} ${RED}${display_level}${RESET} ${message}"
+		;;
+	DRYMODE)
+		echo -e "${GRAY}${timestamp}${RESET} ${ORANGE}${display_level}${RESET} ${message}"
+		;;
+	WARN)
+		echo -e "${GRAY}${timestamp}${RESET} ${BLUE}${display_level}${RESET} ${message}"
+		;;
+	*)
+		echo -e "${GRAY}${timestamp}${RESET} ${display_level} ${message}"
+		;;
+	esac
 }
 
 debug_log() {
-    if [ "$DEBUG" = true ]; then
-        log "DEBUG" "$@"
-    fi
+	if [ "$DEBUG" = true ]; then
+		log "DEBUG" "$@"
+	fi
 }
 
 # Execute command with debug logging
 # Usage: run_cmd command [args...]
 run_cmd() {
-    debug_log "Running: $*"
-    "$@"
+	debug_log "Running: $*"
+	"$@"
 }
 
 # Execute system-changing command (respects dry-run mode)
 # Usage: run_system_cmd command [args...]
 run_system_cmd() {
-    local cmd="$*"
-    
-    if [ "$DRY_RUN" = true ]; then
-        log "DRYMODE" "Would run: $cmd"
-        return 0
-    else
-        debug_log "Running system command: $cmd"
-        "$@"
-    fi
+	local cmd="$*"
+
+	if [ "$DRY_RUN" = true ]; then
+		log "DRYMODE" "Would run: $cmd"
+		return 0
+	else
+		debug_log "Running system command: $cmd"
+		"$@"
+	fi
 }
 
 # Append text to file (respects dry-run mode)
 # Usage: append_to_file file_path content
 append_to_file() {
-    local file_path="$1"
-    local content="$2"
-    local cmd="echo \"$content\" >> \"$file_path\""
-    
-    if [ "$DRY_RUN" = true ]; then
-        log "DRYMODE" "Would run: $cmd"
-        return 0
-    else
-        debug_log "Appending to file: $file_path"
-        echo "$content" >> "$file_path"
-    fi
+	local file_path="$1"
+	local content="$2"
+	local cmd="echo \"$content\" >> \"$file_path\""
+
+	if [ "$DRY_RUN" = true ]; then
+		log "DRYMODE" "Would run: $cmd"
+		return 0
+	else
+		debug_log "Appending to file: $file_path"
+		echo "$content" >>"$file_path"
+	fi
 }
 
 # Parse command line arguments
 parse_args() {
-    while [[ $# -gt 0 ]]; do
-        case $1 in
-            --debug)
-                DEBUG=true
-                shift
-                ;;
-            --dry-run)
-                DRY_RUN=true
-                shift
-                ;;
-            --hostname)
-                if [ -z "${2:-}" ]; then
-                    log "ERROR" "Missing argument for --hostname"
-                    exit 1
-                fi
-                HOSTNAME="$2"
-                shift 2
-                ;;
-            -*)
-                log "ERROR" "Unknown option: $1"
-                exit 1
-                ;;
-            *)
-                log "ERROR" "Unexpected argument: $1"
-                log "ERROR" "Use: $0 [--debug] [--dry-run] [--hostname <hostname>]"
-                exit 1
-                ;;
-        esac
-    done
+	while [[ $# -gt 0 ]]; do
+		case $1 in
+		--debug)
+			DEBUG=true
+			shift
+			;;
+		--dry-run)
+			DRY_RUN=true
+			shift
+			;;
+		--hostname)
+			if [ -z "${2:-}" ]; then
+				log "ERROR" "Missing argument for --hostname"
+				exit 1
+			fi
+			HOSTNAME="$2"
+			shift 2
+			;;
+		-*)
+			log "ERROR" "Unknown option: $1"
+			exit 1
+			;;
+		*)
+			log "ERROR" "Unexpected argument: $1"
+			log "ERROR" "Use: $0 [--debug] [--dry-run] [--hostname <hostname>]"
+			exit 1
+			;;
+		esac
+	done
 }
 
 # Get list of known hostnames
 get_known_hostnames() {
-    echo "enjin-dev yellow4 yellow13 cipher"
+	echo "enjin-dev yellow4 yellow13 cipher"
 }
 
 # Validate hostname against known hosts
 validate_hostname() {
-    if [ -z "$HOSTNAME" ]; then
-        return 1  # No hostname provided
-    fi
-    
-    local known_hosts=($(get_known_hostnames))
-    local hostname_valid=0
-    
-    for host in "${known_hosts[@]}"; do
-        if [ "$HOSTNAME" = "$host" ]; then
-            hostname_valid=1
-            break
-        fi
-    done
-    
-    if [ $hostname_valid -eq 0 ]; then
-        return 1  # Invalid hostname
-    fi
-    
-    debug_log "Hostname validation passed: $HOSTNAME"
-    return 0
+	if [ -z "$HOSTNAME" ]; then
+		return 1 # No hostname provided
+	fi
+
+	local known_hosts=($(get_known_hostnames))
+	local hostname_valid=0
+
+	for host in "${known_hosts[@]}"; do
+		if [ "$HOSTNAME" = "$host" ]; then
+			hostname_valid=1
+			break
+		fi
+	done
+
+	if [ $hostname_valid -eq 0 ]; then
+		return 1 # Invalid hostname
+	fi
+
+	debug_log "Hostname validation passed: $HOSTNAME"
+	return 0
 }
 
 # Infer and prompt for hostname if needed
 infer_and_set_hostname() {
-    local known_hosts=($(get_known_hostnames))
-    
-    # Try to infer hostname from system
-    local inferred_hostname
-    inferred_hostname=$(hostname 2>/dev/null || echo "")
-    
-    if [ -n "$inferred_hostname" ]; then
-        debug_log "Inferred hostname from system: $inferred_hostname"
-        
-        # Check if inferred hostname is valid
-        HOSTNAME="$inferred_hostname"
-        if validate_hostname; then
-            log "INFO" "Using inferred hostname: $HOSTNAME"
-            return 0
-        else
-            debug_log "Inferred hostname '$inferred_hostname' is not in known hosts list"
-        fi
-    fi
-    
-    # Prompt user for hostname with menu selection
-    log "INFO" "Hostname could not be inferred or is not recognized"
-    
-    if [ "$DRY_RUN" = true ]; then
-        log "DRYMODE" "Would prompt user for hostname"
-        # Use first known hostname as placeholder in dry-run
-        HOSTNAME="${known_hosts[0]}"
-        return 0
-    fi
-    
-    local valid_input=0
-    while [ $valid_input -eq 0 ]; do
-        # Display menu
-        echo ""
-        local i=1
-        for host in "${known_hosts[@]}"; do
-            echo "  $i) $host"
-            i=$((i + 1))
-        done
-        echo "  q) quit"
-        echo ""
-        log "INFO" "Please select a hostname (enter number or 'q' to quit):"
-        read -r user_selection
-        
-        # Trim whitespace
-        user_selection=$(echo "$user_selection" | tr -d '[:space:]')
-        
-        if [ -z "$user_selection" ]; then
-            log "ERROR" "Selection cannot be empty"
-            continue
-        fi
-        
-        # Handle quit option
-        if [ "$user_selection" = "q" ] || [ "$user_selection" = "Q" ]; then
-            log "ERROR" "Hostname selection cancelled by user"
-            exit 1
-        fi
-        
-        # Validate numeric selection
-        if ! [[ "$user_selection" =~ ^[0-9]+$ ]]; then
-            log "ERROR" "Invalid selection. Please enter a number or 'q' to quit"
-            continue
-        fi
-        
-        # Convert to array index (1-based to 0-based)
-        local selected_index=$((user_selection - 1))
-        
-        # Validate index range
-        if [ $selected_index -lt 0 ] || [ $selected_index -ge ${#known_hosts[@]} ]; then
-            log "ERROR" "Invalid selection. Please choose a number between 1 and ${#known_hosts[@]}"
-            continue
-        fi
-        
-        # Set hostname from selection
-        HOSTNAME="${known_hosts[$selected_index]}"
-        valid_input=1
-        log "INFO" "Hostname set to: $HOSTNAME"
-    done
+	local known_hosts=($(get_known_hostnames))
+
+	# Try to infer hostname from system
+	local inferred_hostname
+	inferred_hostname=$(hostname 2>/dev/null || echo "")
+
+	if [ -n "$inferred_hostname" ]; then
+		debug_log "Inferred hostname from system: $inferred_hostname"
+
+		# Check if inferred hostname is valid
+		HOSTNAME="$inferred_hostname"
+		if validate_hostname; then
+			log "INFO" "Using inferred hostname: $HOSTNAME"
+			return 0
+		else
+			debug_log "Inferred hostname '$inferred_hostname' is not in known hosts list"
+		fi
+	fi
+
+	# Prompt user for hostname with menu selection
+	log "INFO" "Hostname could not be inferred or is not recognized"
+
+	if [ "$DRY_RUN" = true ]; then
+		log "DRYMODE" "Would prompt user for hostname"
+		# Use first known hostname as placeholder in dry-run
+		HOSTNAME="${known_hosts[0]}"
+		return 0
+	fi
+
+	local valid_input=0
+	while [ $valid_input -eq 0 ]; do
+		# Display menu
+		echo ""
+		local i=1
+		for host in "${known_hosts[@]}"; do
+			echo "  $i) $host"
+			i=$((i + 1))
+		done
+		echo "  q) quit"
+		echo ""
+		log "INFO" "Please select a hostname (enter number or 'q' to quit):"
+		read -r user_selection
+
+		# Trim whitespace
+		user_selection=$(echo "$user_selection" | tr -d '[:space:]')
+
+		if [ -z "$user_selection" ]; then
+			log "ERROR" "Selection cannot be empty"
+			continue
+		fi
+
+		# Handle quit option
+		if [ "$user_selection" = "q" ] || [ "$user_selection" = "Q" ]; then
+			log "ERROR" "Hostname selection cancelled by user"
+			exit 1
+		fi
+
+		# Validate numeric selection
+		if ! [[ "$user_selection" =~ ^[0-9]+$ ]]; then
+			log "ERROR" "Invalid selection. Please enter a number or 'q' to quit"
+			continue
+		fi
+
+		# Convert to array index (1-based to 0-based)
+		local selected_index=$((user_selection - 1))
+
+		# Validate index range
+		if [ $selected_index -lt 0 ] || [ $selected_index -ge ${#known_hosts[@]} ]; then
+			log "ERROR" "Invalid selection. Please choose a number between 1 and ${#known_hosts[@]}"
+			continue
+		fi
+
+		# Set hostname from selection
+		HOSTNAME="${known_hosts[$selected_index]}"
+		valid_input=1
+		log "INFO" "Hostname set to: $HOSTNAME"
+	done
 }
 
 # Function to install Nix package manager idempotently
 install_nix() {
-    log "INFO" "Checking Nix installation status"
-    debug_log "Checking if Nix is already installed"
-    
-    # Check if /nix directory exists to determine if Nix is installed
-    if [ -d "/nix" ]; then
-        log "WARN" "Nix is already installed (/nix directory exists), skipping installation"
-        debug_log "Nix installation directory found at /nix"
-        return 0
-    fi
-    
-    log "INFO" "Installing Nix package manager"
-    debug_log "Nix installation directory not found, proceeding with installation"
-    
-    local install_cmd="sh <(curl -sL https://nixos.org/nix/install) --daemon --yes"
-    
-    if [ "$DRY_RUN" = true ]; then
-        log "DRYMODE" "Would run: $install_cmd"
-        return 0
-    else
-        debug_log "Running Nix installation command"
-        # Execute the installation command using bash to support process substitution
-        bash -c "$install_cmd"
-        log "INFO" "Nix installation completed"
-    fi
+	log "INFO" "Checking Nix installation status"
+	debug_log "Checking if Nix is already installed"
+
+	# Check if /nix directory exists to determine if Nix is installed
+	if [ -d "/nix" ]; then
+		log "WARN" "Nix is already installed (/nix directory exists), skipping installation"
+		debug_log "Nix installation directory found at /nix"
+		return 0
+	fi
+
+	log "INFO" "Installing Nix package manager"
+	debug_log "Nix installation directory not found, proceeding with installation"
+
+	local install_cmd="sh <(curl -sL https://nixos.org/nix/install) --daemon --yes"
+
+	if [ "$DRY_RUN" = true ]; then
+		log "DRYMODE" "Would run: $install_cmd"
+		return 0
+	else
+		debug_log "Running Nix installation command"
+		# Execute the installation command using bash to support process substitution
+		bash -c "$install_cmd"
+		log "INFO" "Nix installation completed"
+	fi
 }
 
 # Function to ensure git is available
 ensure_git() {
-    log "INFO" "Checking if git is available"
-    debug_log "Checking for git command"
-    
-    if command -v git >/dev/null 2>&1; then
-        log "INFO" "git is already available"
-        debug_log "git command found: $(which git)"
-        return 0
-    fi
-    
-    log "INFO" "git is not available, installing Xcode command line tools"
-    debug_log "git command not found, installing via xcode-select"
-    
-    local install_cmd="xcode-select --install"
-    
-    if [ "$DRY_RUN" = true ]; then
-        log "DRYMODE" "Would run: $install_cmd"
-        return 0
-    else
-        debug_log "Running: $install_cmd"
-        # xcode-select --install will prompt the user interactively
-        # It returns 0 if already installed, 1 if user cancels, or starts installation
-        set +e
-        run_system_cmd $install_cmd
-        local install_exit=$?
-        set -e
-        
-        if [ $install_exit -eq 0 ]; then
-            log "INFO" "Xcode command line tools installation initiated"
-            log "INFO" "Please complete the installation in the popup window, then re-run this script"
-            log "INFO" "Waiting for git to become available..."
-            
-            # Wait for git to become available (with timeout)
-            local max_wait=300  # 5 minutes max wait
-            local waited=0
-            while [ $waited -lt $max_wait ]; do
-                if command -v git >/dev/null 2>&1; then
-                    log "INFO" "git is now available"
-                    debug_log "git command found after waiting: $(which git)"
-                    return 0
-                fi
-                sleep 5
-                waited=$((waited + 5))
-                debug_log "Waiting for git... (${waited}s/${max_wait}s)"
-            done
-            
-            log "ERROR" "git did not become available within ${max_wait} seconds"
-            log "ERROR" "Please ensure Xcode command line tools installation completes, then re-run this script"
-            return 1
-        else
-            log "ERROR" "Failed to initiate Xcode command line tools installation"
-            return 1
-        fi
-    fi
+	log "INFO" "Checking if git is available"
+	debug_log "Checking for git command"
+
+	if command -v git >/dev/null 2>&1; then
+		log "INFO" "git is already available"
+		debug_log "git command found: $(which git)"
+		return 0
+	fi
+
+	log "INFO" "git is not available, installing Xcode command line tools"
+	debug_log "git command not found, installing via xcode-select"
+
+	local install_cmd="xcode-select --install"
+
+	if [ "$DRY_RUN" = true ]; then
+		log "DRYMODE" "Would run: $install_cmd"
+		return 0
+	else
+		debug_log "Running: $install_cmd"
+		# xcode-select --install will prompt the user interactively
+		# It returns 0 if already installed, 1 if user cancels, or starts installation
+		set +e
+		run_system_cmd $install_cmd
+		local install_exit=$?
+		set -e
+
+		if [ $install_exit -eq 0 ]; then
+			log "INFO" "Xcode command line tools installation initiated"
+			log "INFO" "Please complete the installation in the popup window, then re-run this script"
+			log "INFO" "Waiting for git to become available..."
+
+			# Wait for git to become available (with timeout)
+			local max_wait=300 # 5 minutes max wait
+			local waited=0
+			while [ $waited -lt $max_wait ]; do
+				if command -v git >/dev/null 2>&1; then
+					log "INFO" "git is now available"
+					debug_log "git command found after waiting: $(which git)"
+					return 0
+				fi
+				sleep 5
+				waited=$((waited + 5))
+				debug_log "Waiting for git... (${waited}s/${max_wait}s)"
+			done
+
+			log "ERROR" "git did not become available within ${max_wait} seconds"
+			log "ERROR" "Please ensure Xcode command line tools installation completes, then re-run this script"
+			return 1
+		else
+			log "ERROR" "Failed to initiate Xcode command line tools installation"
+			return 1
+		fi
+	fi
 }
 
 # Function to clone dotfiles repository idempotently
 clone_dotfiles_nix() {
-    local repo_url="https://git.razgriz.fyi/laughingman-hass/dotfiles-nix.git"
-    local dest_dir="${HOME}/code/dotfiles/nix"
-    
-    log "INFO" "Checking dotfiles-nix repository status"
-    debug_log "Checking if dotfiles-nix repository exists"
-    debug_log "Destination: $dest_dir"
-    
-    # Check if path exists and handle symlinks or git repositories
-    if [ -L "$dest_dir" ]; then
-        log "WARN" "dotfiles-nix destination is a symlink at $dest_dir, skipping clone"
-        debug_log "Symlink found at $dest_dir"
-        return 0
-    elif [ -d "$dest_dir" ]; then
-        if [ -d "$dest_dir/.git" ]; then
-            log "WARN" "dotfiles-nix repository already exists at $dest_dir, skipping clone"
-            debug_log "Git repository found at $dest_dir"
-            return 0
-        else
-            log "ERROR" "Directory $dest_dir exists but is not a git repository"
-            return 1
-        fi
-    fi
-    
-    log "INFO" "Cloning dotfiles-nix repository"
-    debug_log "Repository URL: $repo_url"
-    debug_log "Creating parent directory if needed"
-    
-    # Ensure parent directory exists
-    local parent_dir=$(dirname "$dest_dir")
-    if [ ! -d "$parent_dir" ]; then
-        log "INFO" "Creating parent directory: $parent_dir"
-        run_system_cmd mkdir -p "$parent_dir"
-    else
-        debug_log "Parent directory already exists: $parent_dir"
-    fi
-    
-    local clone_cmd="git clone $repo_url $dest_dir"
-    
-    if [ "$DRY_RUN" = true ]; then
-        log "DRYMODE" "Would run: $clone_cmd"
-        return 0
-    else
-        debug_log "Running git clone command"
-        run_system_cmd git clone "$repo_url" "$dest_dir"
-        log "INFO" "dotfiles-nix repository cloned successfully"
-    fi
+	local repo_url="https://git.razgriz.fyi/laughingman-hass/dotfiles-nix.git"
+	local dest_dir="${HOME}/code/dotfiles/nix"
+
+	log "INFO" "Checking dotfiles-nix repository status"
+	debug_log "Checking if dotfiles-nix repository exists"
+	debug_log "Destination: $dest_dir"
+
+	# Check if path exists and handle symlinks or git repositories
+	if [ -L "$dest_dir" ]; then
+		log "WARN" "dotfiles-nix destination is a symlink at $dest_dir, skipping clone"
+		debug_log "Symlink found at $dest_dir"
+		return 0
+	elif [ -d "$dest_dir" ]; then
+		if [ -d "$dest_dir/.git" ]; then
+			log "WARN" "dotfiles-nix repository already exists at $dest_dir, skipping clone"
+			debug_log "Git repository found at $dest_dir"
+			return 0
+		else
+			log "ERROR" "Directory $dest_dir exists but is not a git repository"
+			return 1
+		fi
+	fi
+
+	log "INFO" "Cloning dotfiles-nix repository"
+	debug_log "Repository URL: $repo_url"
+	debug_log "Creating parent directory if needed"
+
+	# Ensure parent directory exists
+	local parent_dir=$(dirname "$dest_dir")
+	if [ ! -d "$parent_dir" ]; then
+		log "INFO" "Creating parent directory: $parent_dir"
+		run_system_cmd mkdir -p "$parent_dir"
+	else
+		debug_log "Parent directory already exists: $parent_dir"
+	fi
+
+	local clone_cmd="git clone $repo_url $dest_dir"
+
+	if [ "$DRY_RUN" = true ]; then
+		log "DRYMODE" "Would run: $clone_cmd"
+		return 0
+	else
+		debug_log "Running git clone command"
+		run_system_cmd git clone "$repo_url" "$dest_dir"
+		log "INFO" "dotfiles-nix repository cloned successfully"
+	fi
 }
 
 # Function to clone nvim dotfiles repository idempotently
 clone_dotfiles_nvim() {
-    local repo_url="https://git.razgriz.fyi/laughingman-hass/dotfiles-nvim.git"
-    local dest_dir="${HOME}/code/dotfiles/nvim"
-    
-    log "INFO" "Checking dotfiles-nvim repository status"
-    debug_log "Checking if dotfiles-nvim repository exists"
-    debug_log "Destination: $dest_dir"
-    
-    # Check if path exists and handle symlinks or git repositories
-    if [ -L "$dest_dir" ]; then
-        log "WARN" "dotfiles-nvim destination is a symlink at $dest_dir, skipping clone"
-        debug_log "Symlink found at $dest_dir"
-        return 0
-    elif [ -d "$dest_dir" ]; then
-        if [ -d "$dest_dir/.git" ]; then
-            log "WARN" "dotfiles-nvim repository already exists at $dest_dir, skipping clone"
-            debug_log "Git repository found at $dest_dir"
-            return 0
-        else
-            log "ERROR" "Directory $dest_dir exists but is not a git repository"
-            return 1
-        fi
-    fi
-    
-    log "INFO" "Cloning dotfiles-nvim repository"
-    debug_log "Repository URL: $repo_url"
-    debug_log "Creating parent directory if needed"
-    
-    # Ensure parent directory exists
-    local parent_dir=$(dirname "$dest_dir")
-    if [ ! -d "$parent_dir" ]; then
-        log "INFO" "Creating parent directory: $parent_dir"
-        run_system_cmd mkdir -p "$parent_dir"
-    else
-        debug_log "Parent directory already exists: $parent_dir"
-    fi
-    
-    local clone_cmd="git clone $repo_url $dest_dir"
-    
-    if [ "$DRY_RUN" = true ]; then
-        log "DRYMODE" "Would run: $clone_cmd"
-        return 0
-    else
-        debug_log "Running git clone command"
-        run_system_cmd git clone "$repo_url" "$dest_dir"
-        log "INFO" "dotfiles-nvim repository cloned successfully"
-    fi
+	local repo_url="https://git.razgriz.fyi/laughingman-hass/dotfiles-nvim.git"
+	local dest_dir="${HOME}/code/dotfiles/nvim"
+
+	log "INFO" "Checking dotfiles-nvim repository status"
+	debug_log "Checking if dotfiles-nvim repository exists"
+	debug_log "Destination: $dest_dir"
+
+	# Check if path exists and handle symlinks or git repositories
+	if [ -L "$dest_dir" ]; then
+		log "WARN" "dotfiles-nvim destination is a symlink at $dest_dir, skipping clone"
+		debug_log "Symlink found at $dest_dir"
+		return 0
+	elif [ -d "$dest_dir" ]; then
+		if [ -d "$dest_dir/.git" ]; then
+			log "WARN" "dotfiles-nvim repository already exists at $dest_dir, skipping clone"
+			debug_log "Git repository found at $dest_dir"
+			return 0
+		else
+			log "ERROR" "Directory $dest_dir exists but is not a git repository"
+			return 1
+		fi
+	fi
+
+	log "INFO" "Cloning dotfiles-nvim repository"
+	debug_log "Repository URL: $repo_url"
+	debug_log "Creating parent directory if needed"
+
+	# Ensure parent directory exists
+	local parent_dir=$(dirname "$dest_dir")
+	if [ ! -d "$parent_dir" ]; then
+		log "INFO" "Creating parent directory: $parent_dir"
+		run_system_cmd mkdir -p "$parent_dir"
+	else
+		debug_log "Parent directory already exists: $parent_dir"
+	fi
+
+	local clone_cmd="git clone $repo_url $dest_dir"
+
+	if [ "$DRY_RUN" = true ]; then
+		log "DRYMODE" "Would run: $clone_cmd"
+		return 0
+	else
+		debug_log "Running git clone command"
+		run_system_cmd git clone "$repo_url" "$dest_dir"
+		log "INFO" "dotfiles-nvim repository cloned successfully"
+	fi
 }
 
 # Check FileVault status
 # Returns: 0 if FileVault is fully enabled, 1 if encrypting, 2 if disabled
 check_filevault_status() {
-    # Disable exit on error for this entire function FIRST
-    set +e
-    
-    # Check if fdesetup command exists (macOS only)
-    if ! command -v fdesetup >/dev/null 2>&1; then
-        return 2  # Command not available
-    fi
-    
-    local status_output
-    local cmd_exit
-    
-    status_output=$(fdesetup status 2>/dev/null)
-    cmd_exit=$?
-    
-    if [ $cmd_exit -ne 0 ] || [ -z "$status_output" ]; then
-        return 2  # FileVault not enabled or command failed
-    fi
-    
-    # Use pattern matching instead of grep to avoid exit code issues
-    case "$status_output" in
-        *"FileVault is On"*)
-            case "$status_output" in
-                *"Encryption in progress:"*)
-                    return 1  # FileVault is enabled but still encrypting
-                    ;;
-                *)
-                    return 0  # FileVault is fully enabled
-                    ;;
-            esac
-            ;;
-        *)
-            return 2  # FileVault is not enabled
-            ;;
-    esac
+	# Disable exit on error for this entire function FIRST
+	set +e
+
+	# Check if fdesetup command exists (macOS only)
+	if ! command -v fdesetup >/dev/null 2>&1; then
+		return 2 # Command not available
+	fi
+
+	local status_output
+	local cmd_exit
+
+	status_output=$(fdesetup status 2>/dev/null)
+	cmd_exit=$?
+
+	if [ $cmd_exit -ne 0 ] || [ -z "$status_output" ]; then
+		return 2 # FileVault not enabled or command failed
+	fi
+
+	# Use pattern matching instead of grep to avoid exit code issues
+	case "$status_output" in
+	*"FileVault is On"*)
+		case "$status_output" in
+		*"Encryption in progress:"*)
+			return 1 # FileVault is enabled but still encrypting
+			;;
+		*)
+			return 0 # FileVault is fully enabled
+			;;
+		esac
+		;;
+	*)
+		return 2 # FileVault is not enabled
+		;;
+	esac
 }
 
 # Function to enable FileVault idempotently
 # Sets FILEVAULT_RESTART_NEEDED=1 if FileVault was disabled, enabled, and encryption completed
 enable_filevault() {
-    FILEVAULT_RESTART_NEEDED=0
-    
-    log "INFO" "Checking FileVault encryption status"
-    debug_log "Checking FileVault status"
-    
-    # Check current FileVault status - disable exit on error for this call
-    local status_code
-    local was_disabled=0
-    set +e
-    check_filevault_status
-    status_code=$?
-    set -e
-    
-    debug_log "FileVault status code: $status_code"
-    
-    if [ $status_code -eq 0 ]; then
-        log "WARN" "FileVault is already fully enabled, skipping"
-        debug_log "FileVault status check: fully enabled"
-        return 0
-    fi
-    
-    if [ $status_code -eq 1 ]; then
-        log "INFO" "FileVault is enabled but encryption is in progress, monitoring..."
-        debug_log "FileVault status check: encryption in progress"
-        # FileVault was already encrypting, we'll monitor and may need restart
-    elif [ $status_code -eq 2 ]; then
-        log "INFO" "Enabling FileVault"
-        debug_log "FileVault status check: not enabled, proceeding with enable"
-        was_disabled=1
-        
-        local enable_cmd="sudo fdesetup enable -user $(whoami)"
-        
-        if [ "$DRY_RUN" = true ]; then
-            log "DRYMODE" "Would run: $enable_cmd"
-            log "DRYMODE" "Would monitor FileVault encryption progress"
-            return 0
-        else
-            debug_log "Running FileVault enable command"
-            # Execute the enable command
-            bash -c "$enable_cmd"
-            log "INFO" "FileVault enable command completed, encryption started"
-        fi
-    fi
-    
-    # Monitor encryption progress (skip if dry-run)
-    if [ "$DRY_RUN" = true ]; then
-        return 0
-    fi
-    
-    log "INFO" "Monitoring FileVault encryption progress..."
-    local check_count=0
-    local max_checks=3600  # Maximum checks (1 hour if checking every second)
-    local check_interval=5  # Check every 5 seconds
-    
-    while [ $check_count -lt $max_checks ]; do
-        sleep $check_interval
-        set +e
-        check_filevault_status
-        status_code=$?
-        set -e
-        
-        if [ $status_code -eq 0 ]; then
-            log "INFO" "FileVault encryption completed"
-            debug_log "FileVault status check: encryption complete"
-            # Set restart flag if FileVault was disabled when we started
-            if [ $was_disabled -eq 1 ]; then
-                FILEVAULT_RESTART_NEEDED=1
-                debug_log "FileVault was enabled by this script, restart will be scheduled"
-            fi
-            return 0
-        elif [ $status_code -eq 1 ]; then
-            # Still encrypting, get progress if available
-            set +e
-            local status_output
-            status_output=$(fdesetup status 2>/dev/null)
-            set -e
-            if [ -n "$status_output" ]; then
-                case "$status_output" in
-                    *"Encryption in progress:"*)
-                        debug_log "FileVault status: Encryption in progress"
-                        ;;
-                esac
-            fi
-            # Continue polling
-        else
-            log "ERROR" "FileVault status check failed unexpectedly"
-            return 1
-        fi
-        
-        check_count=$((check_count + 1))
-    done
-    
-    log "ERROR" "FileVault encryption monitoring timed out after maximum checks"
-    return 1
+	FILEVAULT_RESTART_NEEDED=0
+
+	log "INFO" "Checking FileVault encryption status"
+	debug_log "Checking FileVault status"
+
+	# Check current FileVault status - disable exit on error for this call
+	local status_code
+	local was_disabled=0
+	set +e
+	check_filevault_status
+	status_code=$?
+	set -e
+
+	debug_log "FileVault status code: $status_code"
+
+	if [ $status_code -eq 0 ]; then
+		log "WARN" "FileVault is already fully enabled, skipping"
+		debug_log "FileVault status check: fully enabled"
+		return 0
+	fi
+
+	if [ $status_code -eq 1 ]; then
+		log "INFO" "FileVault is enabled but encryption is in progress, monitoring..."
+		debug_log "FileVault status check: encryption in progress"
+		# FileVault was already encrypting, we'll monitor and may need restart
+	elif [ $status_code -eq 2 ]; then
+		log "INFO" "Enabling FileVault"
+		debug_log "FileVault status check: not enabled, proceeding with enable"
+		was_disabled=1
+
+		local enable_cmd="sudo fdesetup enable -user $(whoami)"
+
+		if [ "$DRY_RUN" = true ]; then
+			log "DRYMODE" "Would run: $enable_cmd"
+			log "DRYMODE" "Would monitor FileVault encryption progress"
+			return 0
+		else
+			debug_log "Running FileVault enable command"
+			# Execute the enable command
+			bash -c "$enable_cmd"
+			log "INFO" "FileVault enable command completed, encryption started"
+		fi
+	fi
+
+	# Monitor encryption progress (skip if dry-run)
+	if [ "$DRY_RUN" = true ]; then
+		return 0
+	fi
+
+	log "INFO" "Monitoring FileVault encryption progress..."
+	local check_count=0
+	local max_checks=3600  # Maximum checks (1 hour if checking every second)
+	local check_interval=5 # Check every 5 seconds
+
+	while [ $check_count -lt $max_checks ]; do
+		sleep $check_interval
+		set +e
+		check_filevault_status
+		status_code=$?
+		set -e
+
+		if [ $status_code -eq 0 ]; then
+			log "INFO" "FileVault encryption completed"
+			debug_log "FileVault status check: encryption complete"
+			# Set restart flag if FileVault was disabled when we started
+			if [ $was_disabled -eq 1 ]; then
+				FILEVAULT_RESTART_NEEDED=1
+				debug_log "FileVault was enabled by this script, restart will be scheduled"
+			fi
+			return 0
+		elif [ $status_code -eq 1 ]; then
+			# Still encrypting, get progress if available
+			set +e
+			local status_output
+			status_output=$(fdesetup status 2>/dev/null)
+			set -e
+			if [ -n "$status_output" ]; then
+				case "$status_output" in
+				*"Encryption in progress:"*)
+					debug_log "FileVault status: Encryption in progress"
+					;;
+				esac
+			fi
+			# Continue polling
+		else
+			log "ERROR" "FileVault status check failed unexpectedly"
+			return 1
+		fi
+
+		check_count=$((check_count + 1))
+	done
+
+	log "ERROR" "FileVault encryption monitoring timed out after maximum checks"
+	return 1
 }
 
 # Function to check if Nix daemon is running and wait for it
 check_nix_daemon() {
-    local nix_cmd="/nix/var/nix/profiles/default/bin/nix"
-    
-    debug_log "Checking if Nix daemon is running"
-    
-    # Check if nix command exists
-    if [ ! -f "$nix_cmd" ]; then
-        log "ERROR" "Nix command not found at $nix_cmd"
-        return 1
-    fi
-    
-    log "INFO" "Checking Nix daemon status"
-    
-    # Try to check daemon status
-    set +e
-    "$nix_cmd" --extra-experimental-features nix-command store info >/dev/null 2>&1
-    local daemon_status=$?
-    set -e
-    
-    if [ $daemon_status -eq 0 ]; then
-        log "INFO" "Nix daemon is running"
-        debug_log "Nix daemon check: running"
-        return 0
-    fi
-    
-    log "INFO" "Nix daemon is not running, waiting for it to start..."
-    debug_log "Nix daemon check: not running, waiting"
-    
-    # Wait for daemon to start (skip if dry-run)
-    if [ "$DRY_RUN" = true ]; then
-        log "DRYMODE" "Would wait for Nix daemon to start"
-        return 0
-    fi
-    
-    local check_count=0
-    local max_checks=120  # Maximum checks (10 minutes if checking every 5 seconds)
-    local check_interval=5  # Check every 5 seconds
-    
-    while [ $check_count -lt $max_checks ]; do
-        sleep $check_interval
-        set +e
-        "$nix_cmd" --extra-experimental-features nix-command store info >/dev/null 2>&1
-        daemon_status=$?
-        set -e
-        
-        if [ $daemon_status -eq 0 ]; then
-            log "INFO" "Nix daemon is now running"
-            debug_log "Nix daemon check: started successfully"
-            return 0
-        fi
-        
-        check_count=$((check_count + 1))
-        if [ $((check_count % 12)) -eq 0 ]; then
-            # Log every minute
-            debug_log "Still waiting for Nix daemon to start... (${check_count} checks)"
-        fi
-    done
-    
-    log "ERROR" "Nix daemon did not start within timeout period"
-    return 1
+	local nix_cmd="/nix/var/nix/profiles/default/bin/nix"
+
+	debug_log "Checking if Nix daemon is running"
+
+	# Check if nix command exists
+	if [ ! -f "$nix_cmd" ]; then
+		log "ERROR" "Nix command not found at $nix_cmd"
+		return 1
+	fi
+
+	log "INFO" "Checking Nix daemon status"
+
+	# Try to check daemon status
+	set +e
+	"$nix_cmd" --extra-experimental-features nix-command store info >/dev/null 2>&1
+	local daemon_status=$?
+	set -e
+
+	if [ $daemon_status -eq 0 ]; then
+		log "INFO" "Nix daemon is running"
+		debug_log "Nix daemon check: running"
+		return 0
+	fi
+
+	log "INFO" "Nix daemon is not running, waiting for it to start..."
+	debug_log "Nix daemon check: not running, waiting"
+
+	# Wait for daemon to start (skip if dry-run)
+	if [ "$DRY_RUN" = true ]; then
+		log "DRYMODE" "Would wait for Nix daemon to start"
+		return 0
+	fi
+
+	local check_count=0
+	local max_checks=120   # Maximum checks (10 minutes if checking every 5 seconds)
+	local check_interval=5 # Check every 5 seconds
+
+	while [ $check_count -lt $max_checks ]; do
+		sleep $check_interval
+		set +e
+		"$nix_cmd" --extra-experimental-features nix-command store info >/dev/null 2>&1
+		daemon_status=$?
+		set -e
+
+		if [ $daemon_status -eq 0 ]; then
+			log "INFO" "Nix daemon is now running"
+			debug_log "Nix daemon check: started successfully"
+			return 0
+		fi
+
+		check_count=$((check_count + 1))
+		if [ $((check_count % 12)) -eq 0 ]; then
+			# Log every minute
+			debug_log "Still waiting for Nix daemon to start... (${check_count} checks)"
+		fi
+	done
+
+	log "ERROR" "Nix daemon did not start within timeout period"
+	return 1
 }
 
 # Function to restore shell config files from Nix backups idempotently
 restore_shell_configs() {
-    log "INFO" "Checking shell configuration file restoration status"
-    local files=("bashrc" "zshrc")
-    
-    for file in "${files[@]}"; do
-        local original_file="/etc/$file"
-        local backup_file="/etc/$file.backup-before-nix"
-        local nix_darwin_file="/etc/$file.before-nix-darwin"
-        
-        debug_log "Checking $file restoration status"
-        
-        # Check if .before-nix-darwin file exists - if so, no restore needed
-        if [ -f "$nix_darwin_file" ]; then
-            log "WARN" "$file has .before-nix-darwin backup, restore not required, skipping"
-            debug_log ".before-nix-darwin file found: $nix_darwin_file"
-            continue
-        fi
-        
-        # Check if .backup-before-nix file exists
-        if [ ! -f "$backup_file" ]; then
-            debug_log "Backup file not found: $backup_file, skipping restore"
-            continue
-        fi
-        
-        # Check if current file exists and is different from backup
-        if [ -f "$original_file" ]; then
-            # Compare files to see if restore is needed
-            set +e
-            cmp -s "$backup_file" "$original_file" >/dev/null 2>&1
-            local files_match=$?
-            set -e
-            
-            if [ $files_match -eq 0 ]; then
-                log "WARN" "$file already restored, skipping"
-                debug_log "$file matches backup, no restore needed"
-                continue
-            fi
-        fi
-        
-        log "INFO" "Restoring $file from backup"
-        debug_log "Restoring $backup_file to $original_file"
-        
-        local restore_cmd="sudo cp $backup_file $original_file"
-        
-        if [ "$DRY_RUN" = true ]; then
-            log "DRYMODE" "Would run: $restore_cmd"
-        else
-            run_system_cmd sudo cp "$backup_file" "$original_file"
-            log "INFO" "$file restored successfully"
-        fi
-    done
+	log "INFO" "Checking shell configuration file restoration status"
+	local files=("bashrc" "zshrc")
+
+	for file in "${files[@]}"; do
+		local original_file="/etc/$file"
+		local backup_file="/etc/$file.backup-before-nix"
+		local nix_darwin_file="/etc/$file.before-nix-darwin"
+
+		debug_log "Checking $file restoration status"
+
+		# Check if .before-nix-darwin file exists - if so, no restore needed
+		if [ -f "$nix_darwin_file" ]; then
+			log "WARN" "$file has .before-nix-darwin backup, restore not required, skipping"
+			debug_log ".before-nix-darwin file found: $nix_darwin_file"
+			continue
+		fi
+
+		# Check if .backup-before-nix file exists
+		if [ ! -f "$backup_file" ]; then
+			debug_log "Backup file not found: $backup_file, skipping restore"
+			continue
+		fi
+
+		# Check if current file exists and is different from backup
+		if [ -f "$original_file" ]; then
+			# Compare files to see if restore is needed
+			set +e
+			cmp -s "$backup_file" "$original_file" >/dev/null 2>&1
+			local files_match=$?
+			set -e
+
+			if [ $files_match -eq 0 ]; then
+				log "WARN" "$file already restored, skipping"
+				debug_log "$file matches backup, no restore needed"
+				continue
+			fi
+		fi
+
+		log "INFO" "Restoring $file from backup"
+		debug_log "Restoring $backup_file to $original_file"
+
+		local restore_cmd="sudo cp $backup_file $original_file"
+
+		if [ "$DRY_RUN" = true ]; then
+			log "DRYMODE" "Would run: $restore_cmd"
+		else
+			run_system_cmd sudo cp "$backup_file" "$original_file"
+			log "INFO" "$file restored successfully"
+		fi
+	done
 }
 
 # Function to build the system using nix
 build_nix_system() {
-    if [ -z "$HOSTNAME" ]; then
-        log "ERROR" "Hostname not provided. Please use --hostname option"
-        return 1
-    fi
-    
-    log "INFO" "Preparing to build Nix system configuration"
-    
-    # Check if system is already built (just and nh commands available)
-    set +e
-    command -v just >/dev/null 2>&1
-    local just_available=$?
-    command -v nh >/dev/null 2>&1
-    local nh_available=$?
-    set -e
-    
-    if [ $just_available -eq 0 ] && [ $nh_available -eq 0 ]; then
-        log "WARN" "System is already built by nix, use the just commands to rebuild"
-        debug_log "Both 'just' and 'nh' commands are available, skipping build"
-        NIX_BUILD_COMPLETED=0  # Build was skipped, no restart needed
-        return 0
-    fi
-    
-    local nix_shell_cmd="/nix/var/nix/profiles/default/bin/nix-shell"
-    local dotfiles_dir="${HOME}/code/dotfiles/nix"
-    local build_cmd="nh darwin switch . --hostname $HOSTNAME"
-    
-    debug_log "Preparing to build Nix system"
-    debug_log "Hostname: $HOSTNAME"
-    debug_log "Dotfiles directory: $dotfiles_dir"
-    
-    # Check if dotfiles directory exists
-    if [ ! -d "$dotfiles_dir" ]; then
-        log "ERROR" "Dotfiles directory not found: $dotfiles_dir"
-        return 1
-    fi
-    
-    # Check if nix-shell command exists
-    if [ ! -f "$nix_shell_cmd" ]; then
-        log "ERROR" "nix-shell command not found at $nix_shell_cmd"
-        return 1
-    fi
-    
-    log "INFO" "Building Nix system with hostname: $HOSTNAME"
-    
-    local full_cmd="cd $dotfiles_dir && $nix_shell_cmd --run \"$build_cmd\""
-    
-    if [ "$DRY_RUN" = true ]; then
-        log "DRYMODE" "Would run: $full_cmd"
-        NIX_BUILD_COMPLETED=0  # Dry-run, no actual build
-        return 0
-    else
-        debug_log "Running Nix system build command"
-        # Change to dotfiles directory and run the build
-        (cd "$dotfiles_dir" && "$nix_shell_cmd" --run "$build_cmd")
-        log "INFO" "Nix system build completed"
-        NIX_BUILD_COMPLETED=1  # Build actually ran, restart needed
-    fi
+	if [ -z "$HOSTNAME" ]; then
+		log "ERROR" "Hostname not provided. Please use --hostname option"
+		return 1
+	fi
+
+	log "INFO" "Preparing to build Nix system configuration"
+
+	# Check if system is already built (just and nh commands available)
+	set +e
+	command -v just >/dev/null 2>&1
+	local just_available=$?
+	command -v nh >/dev/null 2>&1
+	local nh_available=$?
+	set -e
+
+	if [ $just_available -eq 0 ] && [ $nh_available -eq 0 ]; then
+		log "WARN" "System is already built by nix, use the just commands to rebuild"
+		debug_log "Both 'just' and 'nh' commands are available, skipping build"
+		NIX_BUILD_COMPLETED=0 # Build was skipped, no restart needed
+		return 0
+	fi
+
+	local nix_shell_cmd="/nix/var/nix/profiles/default/bin/nix-shell"
+	local dotfiles_dir="${HOME}/code/dotfiles/nix"
+	local build_cmd="nh darwin switch . --hostname $HOSTNAME"
+
+	debug_log "Preparing to build Nix system"
+	debug_log "Hostname: $HOSTNAME"
+	debug_log "Dotfiles directory: $dotfiles_dir"
+
+	# Check if dotfiles directory exists
+	if [ ! -d "$dotfiles_dir" ]; then
+		log "ERROR" "Dotfiles directory not found: $dotfiles_dir"
+		return 1
+	fi
+
+	# Check if nix-shell command exists
+	if [ ! -f "$nix_shell_cmd" ]; then
+		log "ERROR" "nix-shell command not found at $nix_shell_cmd"
+		return 1
+	fi
+
+	log "INFO" "Building Nix system with hostname: $HOSTNAME"
+
+	local full_cmd="cd $dotfiles_dir && $nix_shell_cmd --run \"$build_cmd\""
+
+	if [ "$DRY_RUN" = true ]; then
+		log "DRYMODE" "Would run: $full_cmd"
+		NIX_BUILD_COMPLETED=0 # Dry-run, no actual build
+		return 0
+	else
+		debug_log "Running Nix system build command"
+		# Change to dotfiles directory and run the build
+		(cd "$dotfiles_dir" && "$nix_shell_cmd" --run "$build_cmd")
+		log "INFO" "Nix system build completed"
+		NIX_BUILD_COMPLETED=1 # Build actually ran, restart needed
+	fi
 }
 
 # Function to build Nix home configuration
 build_home() {
-    log "INFO" "Preparing to build Nix home configuration"
-    
-    # Check if nh command is available (should be after system build)
-    set +e
-    command -v nh >/dev/null 2>&1
-    local nh_available=$?
-    set -e
-    
-    if [ $nh_available -ne 0 ]; then
-        log "WARN" "nh command not available, skipping home build. Run system build first."
-        debug_log "nh command not found, home build requires system build first"
-        return 0
-    fi
-    
-    # Check if home is already built (config.fish is a symlink)
-    local fish_config="${HOME}/.config/fish/config.fish"
-    if [ -L "$fish_config" ]; then
-        log "WARN" "Home configuration is already built, use the just home command to rebuild"
-        debug_log "config.fish is already a symlink, skipping home build"
-        return 0
-    fi
-    
-    local dotfiles_dir="${HOME}/code/dotfiles/nix"
-    local build_cmd="nh home switch ."
-    
-    debug_log "Preparing to build Nix home configuration"
-    debug_log "Dotfiles directory: $dotfiles_dir"
-    
-    # Check if dotfiles directory exists
-    if [ ! -d "$dotfiles_dir" ]; then
-        log "ERROR" "Dotfiles directory not found: $dotfiles_dir"
-        return 1
-    fi
-    
-    log "INFO" "Building Nix home configuration"
-    
-    local full_cmd="cd $dotfiles_dir && $build_cmd"
-    
-    if [ "$DRY_RUN" = true ]; then
-        log "DRYMODE" "Would run: $full_cmd"
-        return 0
-    else
-        debug_log "Running Nix home build command"
-        # Change to dotfiles directory and run the build
-        (cd "$dotfiles_dir" && $build_cmd)
-        log "INFO" "Nix home build completed"
-    fi
+	log "INFO" "Preparing to build Nix home configuration"
+
+	# Check if nh command is available (should be after system build)
+	set +e
+	command -v nh >/dev/null 2>&1
+	local nh_available=$?
+	set -e
+
+	if [ $nh_available -ne 0 ]; then
+		log "WARN" "nh command not available, skipping home build. Run system build first."
+		debug_log "nh command not found, home build requires system build first"
+		return 0
+	fi
+
+	# Check if home is already built (config.fish is a symlink)
+	local fish_config="${HOME}/.config/fish/config.fish"
+	if [ -L "$fish_config" ]; then
+		log "WARN" "Home configuration is already built, use the just home command to rebuild"
+		debug_log "config.fish is already a symlink, skipping home build"
+		return 0
+	fi
+
+	local dotfiles_dir="${HOME}/code/dotfiles/nix"
+	local build_cmd="nh home switch ."
+
+	debug_log "Preparing to build Nix home configuration"
+	debug_log "Dotfiles directory: $dotfiles_dir"
+
+	# Check if dotfiles directory exists
+	if [ ! -d "$dotfiles_dir" ]; then
+		log "ERROR" "Dotfiles directory not found: $dotfiles_dir"
+		return 1
+	fi
+
+	log "INFO" "Building Nix home configuration"
+
+	local full_cmd="cd $dotfiles_dir && $build_cmd"
+
+	if [ "$DRY_RUN" = true ]; then
+		log "DRYMODE" "Would run: $full_cmd"
+		return 0
+	else
+		debug_log "Running Nix home build command"
+		# Change to dotfiles directory and run the build
+		(cd "$dotfiles_dir" && $build_cmd)
+		log "INFO" "Nix home build completed"
+	fi
 }
 
 # Function to change default shell to fish idempotently
 change_default_shell() {
-    log "INFO" "Checking default shell configuration"
-    local current_user=$(whoami)
-    local fish_path
-    
-    debug_log "Checking default shell for user: $current_user"
-    
-    # Dynamically find fish shell path (prefer nix-installed version)
-    set +e
-    fish_path=$(which -a fish 2>/dev/null | grep current-system | head -n1)
-    if [ -z "$fish_path" ]; then
-        # Fallback to any fish installation
-        fish_path=$(which fish 2>/dev/null)
-    fi
-    set -e
-    
-    if [ -z "$fish_path" ] || [ ! -f "$fish_path" ]; then
-        log "ERROR" "Fish shell not found. Please ensure fish is installed via nix."
-        debug_log "Fish shell path not found, skipping shell change"
-        return 1
-    fi
-    
-    debug_log "Found fish shell at: $fish_path"
-    
-    # Get current shell for the user
-    local current_shell
-    current_shell=$(dscl . -read "/Users/$current_user" UserShell 2>/dev/null | awk '{print $2}' || echo "")
-    
-    if [ -z "$current_shell" ]; then
-        # Fallback: try to get from /etc/passwd
-        set +e
-        current_shell=$(getent passwd "$current_user" 2>/dev/null | cut -d: -f7 || echo "")
-        set -e
-    fi
-    
-    debug_log "Current shell: ${current_shell:-unknown}"
-    debug_log "Target shell: $fish_path"
-    
-    # Check if shell is already set correctly (idempotent check)
-    if [ "$current_shell" = "$fish_path" ]; then
-        log "WARN" "Default shell is already set to fish, skipping"
-        debug_log "Shell already set correctly, no change needed"
-        return 0
-    fi
-    
-    log "INFO" "Changing default shell to fish for user: $current_user"
-    
-    local chsh_cmd="chsh -s $fish_path"
-    
-    if [ "$DRY_RUN" = true ]; then
-        log "DRYMODE" "Would run: $chsh_cmd"
-        return 0
-    else
-        debug_log "Running chsh command"
-        run_system_cmd chsh -s "$fish_path"
-        log "INFO" "Default shell changed successfully. Changes will take effect on next login."
-    fi
+	log "INFO" "Checking default shell configuration"
+	local current_user=$(whoami)
+	local fish_path
+
+	debug_log "Checking default shell for user: $current_user"
+
+	# Dynamically find fish shell path (prefer nix-installed version)
+	set +e
+	fish_path=$(which -a fish 2>/dev/null | grep current-system | head -n1)
+	if [ -z "$fish_path" ]; then
+		# Fallback to any fish installation
+		fish_path=$(which fish 2>/dev/null)
+	fi
+	set -e
+
+	if [ -z "$fish_path" ] || [ ! -f "$fish_path" ]; then
+		log "ERROR" "Fish shell not found. Please ensure fish is installed via nix."
+		debug_log "Fish shell path not found, skipping shell change"
+		return 1
+	fi
+
+	debug_log "Found fish shell at: $fish_path"
+
+	# Get current shell for the user
+	local current_shell
+	current_shell=$(dscl . -read "/Users/$current_user" UserShell 2>/dev/null | awk '{print $2}' || echo "")
+
+	if [ -z "$current_shell" ]; then
+		# Fallback: try to get from /etc/passwd
+		set +e
+		current_shell=$(getent passwd "$current_user" 2>/dev/null | cut -d: -f7 || echo "")
+		set -e
+	fi
+
+	debug_log "Current shell: ${current_shell:-unknown}"
+	debug_log "Target shell: $fish_path"
+
+	# Check if shell is already set correctly (idempotent check)
+	if [ "$current_shell" = "$fish_path" ]; then
+		log "WARN" "Default shell is already set to fish, skipping"
+		debug_log "Shell already set correctly, no change needed"
+		return 0
+	fi
+
+	log "INFO" "Changing default shell to fish for user: $current_user"
+
+	local chsh_cmd="chsh -s $fish_path"
+
+	if [ "$DRY_RUN" = true ]; then
+		log "DRYMODE" "Would run: $chsh_cmd"
+		return 0
+	else
+		debug_log "Running chsh command"
+		run_system_cmd chsh -s "$fish_path"
+		log "INFO" "Default shell changed successfully. Changes will take effect on next login."
+	fi
 }
 
 # Function to install macOS Rosetta idempotently
 install_rosetta() {
-    log "INFO" "Checking Rosetta installation status"
-    
-    # Check if we're on Apple Silicon (arm64)
-    local arch
-    arch=$(uname -m)
-    
-    if [ "$arch" != "arm64" ]; then
-        debug_log "System architecture is $arch, Rosetta not needed (only required on Apple Silicon)"
-        return 0
-    fi
-    
-    debug_log "System architecture is $arch, checking if Rosetta is installed"
-    
-    # Check if Rosetta is already installed
-    # Try to run an x86_64 command to see if Rosetta is available
-    set +e
-    arch -x86_64 /usr/bin/true >/dev/null 2>&1
-    local rosetta_available=$?
-    set -e
-    
-    if [ $rosetta_available -eq 0 ]; then
-        log "WARN" "Rosetta is already installed, skipping installation"
-        debug_log "Rosetta check: already installed"
-        return 0
-    fi
-    
-    log "INFO" "Installing Rosetta"
-    debug_log "Rosetta not found, proceeding with installation"
-    
-    local install_cmd="softwareupdate --install-rosetta --agree-to-license"
-    
-    if [ "$DRY_RUN" = true ]; then
-        log "DRYMODE" "Would run: $install_cmd"
-        return 0
-    else
-        debug_log "Running Rosetta installation command"
-        run_system_cmd $install_cmd
-        log "INFO" "Rosetta installation completed"
-    fi
+	log "INFO" "Checking Rosetta installation status"
+
+	# Check if we're on Apple Silicon (arm64)
+	local arch
+	arch=$(uname -m)
+
+	if [ "$arch" != "arm64" ]; then
+		debug_log "System architecture is $arch, Rosetta not needed (only required on Apple Silicon)"
+		return 0
+	fi
+
+	debug_log "System architecture is $arch, checking if Rosetta is installed"
+
+	# Check if Rosetta is already installed
+	# Try to run an x86_64 command to see if Rosetta is available
+	set +e
+	arch -x86_64 /usr/bin/true >/dev/null 2>&1
+	local rosetta_available=$?
+	set -e
+
+	if [ $rosetta_available -eq 0 ]; then
+		log "WARN" "Rosetta is already installed, skipping installation"
+		debug_log "Rosetta check: already installed"
+		return 0
+	fi
+
+	log "INFO" "Installing Rosetta"
+	debug_log "Rosetta not found, proceeding with installation"
+
+	local install_cmd="softwareupdate --install-rosetta --agree-to-license"
+
+	if [ "$DRY_RUN" = true ]; then
+		log "DRYMODE" "Would run: $install_cmd"
+		return 0
+	else
+		debug_log "Running Rosetta installation command"
+		run_system_cmd $install_cmd
+		log "INFO" "Rosetta installation completed"
+	fi
 }
 
 # Function to install Mac App Store applications
 install_mas_apps() {
-    log "INFO" "Checking Mac App Store installation tools"
-    
-    # Check if mas command is available
-    set +e
-    command -v mas >/dev/null 2>&1
-    local mas_available=$?
-    set -e
-    
-    # Check if xcodes command is available for installing Xcode
-    set +e
-    command -v xcodes >/dev/null 2>&1
-    local xcodes_available=$?
-    set -e
-    
-    # Install Xcode if xcodes is available
-    if [ $xcodes_available -eq 0 ]; then
-        log "INFO" "Checking Xcode installation status"
-        debug_log "xcodes command found, checking for existing installations"
-        
-        # Check if Xcode is already installed
-        set +e
-        local installed_output
-        installed_output=$(xcodes installed 2>/dev/null)
-        local installed_check=$?
-        set -e
-        
-        if [ $installed_check -eq 0 ] && [ -n "$installed_output" ]; then
-            log "WARN" "Xcode is already installed, skipping installation"
-            debug_log "Existing Xcode installation found: $installed_output"
-        else
-            log "INFO" "Installing latest Xcode"
-            debug_log "No existing Xcode installation found, proceeding with installation"
-            
-            local xcodes_cmd="xcodes install --latest --experimental-unxip"
-            
-            if [ "$DRY_RUN" = true ]; then
-                log "DRYMODE" "Would run: $xcodes_cmd"
-            else
-                debug_log "Running xcodes install command"
-                # Execute directly since xcodes is a long-running command
-                set +e
-                eval "$xcodes_cmd"
-                local xcodes_exit=$?
-                set -e
-                
-                if [ $xcodes_exit -ne 0 ]; then
-                    log "ERROR" "Xcode installation failed or was interrupted"
-                    debug_log "xcodes install exited with code: $xcodes_exit"
-                    return 1
-                fi
-                log "INFO" "Xcode installation completed"
-            fi
-        fi
-    else
-        log "WARN" "xcodes command not available, skipping Xcode installation"
-        debug_log "xcodes command not found in PATH"
-    fi
-    
-    # Install mas command if not available (requires Xcode to be installed first)
-    if [ $mas_available -ne 0 ]; then
-        log "INFO" "Installing mas command"
-        debug_log "mas command not found, checking if Homebrew is available"
-        
-        # Check if brew command is available
-        set +e
-        command -v brew >/dev/null 2>&1
-        local brew_available=$?
-        set -e
-        
-        if [ $brew_available -eq 0 ]; then
-            local mas_install_cmd="brew install mas --HEAD"
-            
-            if [ "$DRY_RUN" = true ]; then
-                log "DRYMODE" "Would run: $mas_install_cmd"
-            else
-                debug_log "Running mas installation command"
-                run_system_cmd $mas_install_cmd
-                log "INFO" "mas installation completed"
-            fi
-        else
-            log "WARN" "Homebrew not available, cannot install mas command"
-            debug_log "brew command not found in PATH"
-            return 0
-        fi
-    else
-        debug_log "mas command already available, skipping installation"
-    fi
-    
-    # Verify mas is now available before installing apps
-    set +e
-    command -v mas >/dev/null 2>&1
-    mas_available=$?
-    set -e
-    
-    if [ $mas_available -ne 0 ]; then
-        log "WARN" "mas command still not available, skipping Mac App Store app installation"
-        debug_log "mas command not found in PATH after installation attempt"
-        return 0
-    fi
-    
-    log "INFO" "Installing Mac App Store applications"
-    
-    # Define apps to install: app_name:app_id
-    local apps=("Dropover:1355679052" "Lungo:1263070803")
-    
-    # Get list of installed apps
-    set +e
-    local installed_apps
-    installed_apps=$(mas list 2>/dev/null)
-    local mas_list_check=$?
-    set -e
-    
-    if [ $mas_list_check -ne 0 ]; then
-        log "WARN" "Failed to get list of installed apps, skipping app installation"
-        debug_log "mas list command failed"
-        return 0
-    fi
-    
-    for app_entry in "${apps[@]}"; do
-        local app_name="${app_entry%%:*}"
-        local app_id="${app_entry##*:}"
-        
-        debug_log "Checking installation status for $app_name (ID: $app_id)"
-        
-        # Check if app is already installed by searching for the app ID in mas list output
-        if echo "$installed_apps" | grep -q "^$app_id"; then
-            log "WARN" "$app_name is already installed, skipping"
-            debug_log "App $app_name (ID: $app_id) found in installed apps list"
-            continue
-        fi
-        
-        log "INFO" "Installing $app_name (ID: $app_id)"
-        
-        local mas_install_cmd="sudo mas install $app_id"
-        
-        if [ "$DRY_RUN" = true ]; then
-            log "DRYMODE" "Would run: $mas_install_cmd"
-        else
-            debug_log "Running mas install command for $app_name"
-            run_system_cmd $mas_install_cmd
-            log "INFO" "$app_name installation completed"
-        fi
-    done
+	log "INFO" "Checking Mac App Store installation tools"
+
+	# Check if mas command is available
+	set +e
+	command -v mas >/dev/null 2>&1
+	local mas_available=$?
+	set -e
+
+	# Check if xcodes command is available for installing Xcode
+	set +e
+	command -v xcodes >/dev/null 2>&1
+	local xcodes_available=$?
+	set -e
+
+	# Install Xcode if xcodes is available
+	if [ $xcodes_available -eq 0 ]; then
+		log "INFO" "Checking Xcode installation status"
+		debug_log "xcodes command found, checking for existing installations"
+
+		# Check if Xcode is already installed
+		set +e
+		local installed_output
+		installed_output=$(xcodes installed 2>/dev/null)
+		local installed_check=$?
+		set -e
+
+		if [ $installed_check -eq 0 ] && [ -n "$installed_output" ]; then
+			log "WARN" "Xcode is already installed, skipping installation"
+			debug_log "Existing Xcode installation found: $installed_output"
+		else
+			log "INFO" "Installing latest Xcode"
+			debug_log "No existing Xcode installation found, proceeding with installation"
+
+			local xcodes_cmd="xcodes install --latest --experimental-unxip"
+
+			if [ "$DRY_RUN" = true ]; then
+				log "DRYMODE" "Would run: $xcodes_cmd"
+			else
+				debug_log "Running xcodes install command"
+				# Execute directly since xcodes is a long-running command
+				set +e
+				eval "$xcodes_cmd"
+				local xcodes_exit=$?
+				set -e
+
+				if [ $xcodes_exit -ne 0 ]; then
+					log "ERROR" "Xcode installation failed or was interrupted"
+					debug_log "xcodes install exited with code: $xcodes_exit"
+					return 1
+				fi
+				log "INFO" "Xcode installation completed"
+			fi
+		fi
+	else
+		log "WARN" "xcodes command not available, skipping Xcode installation"
+		debug_log "xcodes command not found in PATH"
+	fi
+
+	# Install mas command if not available (requires Xcode to be installed first)
+	if [ $mas_available -ne 0 ]; then
+		log "INFO" "Installing mas command"
+		debug_log "mas command not found, checking if Homebrew is available"
+
+		# Check if brew command is available
+		set +e
+		command -v brew >/dev/null 2>&1
+		local brew_available=$?
+		set -e
+
+		if [ $brew_available -eq 0 ]; then
+			local mas_install_cmd="brew install mas --HEAD"
+
+			if [ "$DRY_RUN" = true ]; then
+				log "DRYMODE" "Would run: $mas_install_cmd"
+			else
+				debug_log "Running mas installation command"
+				run_system_cmd $mas_install_cmd
+				log "INFO" "mas installation completed"
+			fi
+		else
+			log "WARN" "Homebrew not available, cannot install mas command"
+			debug_log "brew command not found in PATH"
+			return 0
+		fi
+	else
+		debug_log "mas command already available, skipping installation"
+	fi
+
+	# Verify mas is now available before installing apps
+	set +e
+	command -v mas >/dev/null 2>&1
+	mas_available=$?
+	set -e
+
+	if [ $mas_available -ne 0 ]; then
+		log "WARN" "mas command still not available, skipping Mac App Store app installation"
+		debug_log "mas command not found in PATH after installation attempt"
+		return 0
+	fi
+
+	log "INFO" "Installing Mac App Store applications"
+
+	# Define apps to install: app_name:app_id
+	local apps=("Dropover:1355679052" "Lungo:1263070803")
+
+	# Get list of installed apps
+	set +e
+	local installed_apps
+	installed_apps=$(mas list 2>/dev/null)
+	local mas_list_check=$?
+	set -e
+
+	if [ $mas_list_check -ne 0 ]; then
+		log "WARN" "Failed to get list of installed apps, skipping app installation"
+		debug_log "mas list command failed"
+		return 0
+	fi
+
+	for app_entry in "${apps[@]}"; do
+		local app_name="${app_entry%%:*}"
+		local app_id="${app_entry##*:}"
+
+		debug_log "Checking installation status for $app_name (ID: $app_id)"
+
+		# Check if app is already installed by searching for the app ID in mas list output
+		if echo "$installed_apps" | grep -q "^$app_id"; then
+			log "WARN" "$app_name is already installed, skipping"
+			debug_log "App $app_name (ID: $app_id) found in installed apps list"
+			continue
+		fi
+
+		log "INFO" "Installing $app_name (ID: $app_id)"
+
+		local mas_install_cmd="sudo mas install $app_id"
+
+		if [ "$DRY_RUN" = true ]; then
+			log "DRYMODE" "Would run: $mas_install_cmd"
+		else
+			debug_log "Running mas install command for $app_name"
+			run_system_cmd $mas_install_cmd
+			log "INFO" "$app_name installation completed"
+		fi
+	done
 }
 
 # Function to update git remote URLs to SSH
 update_git_remotes() {
-    log "INFO" "Checking git remote URLs"
-    
-    # Define repositories: directory|ssh_url (using | as separator to avoid conflict with : in SSH URLs)
-    local repos=(
-        "${HOME}/code/dotfiles/nix|git@git.razgriz.wtf:laughingman-hass/dotfiles-nix.git"
-        "${HOME}/code/dotfiles/nvim|git@git.razgriz.wtf:laughingman-hass/dotfiles-nvim.git"
-    )
-    
-    for repo_entry in "${repos[@]}"; do
-        local repo_dir="${repo_entry%%|*}"
-        local ssh_url="${repo_entry##*|}"
-        
-        debug_log "Checking git remote for: $repo_dir"
-        
-        # Check if directory exists and is a git repository
-        if [ ! -d "$repo_dir" ] || [ ! -d "$repo_dir/.git" ]; then
-            debug_log "Repository not found or not a git repo: $repo_dir, skipping"
-            continue
-        fi
-        
-        # Get current remote URL
-        set +e
-        local current_url
-        current_url=$(cd "$repo_dir" && git remote get-url origin 2>/dev/null)
-        local git_check=$?
-        set -e
-        
-        if [ $git_check -ne 0 ]; then
-            log "WARN" "Failed to get remote URL for $repo_dir, skipping"
-            debug_log "git remote get-url failed for $repo_dir"
-            continue
-        fi
-        
-        debug_log "Current remote URL: $current_url"
-        debug_log "Target SSH URL: $ssh_url"
-        
-        # Check if remote URL is already set to SSH URL (idempotent check)
-        if [ "$current_url" = "$ssh_url" ]; then
-            log "WARN" "Remote URL already set to SSH for $(basename "$repo_dir"), skipping"
-            debug_log "Remote URL matches target SSH URL"
-            continue
-        fi
-        
-        log "INFO" "Updating remote URL to SSH for $(basename "$repo_dir")"
-        
-        local set_url_cmd="git remote set-url origin $ssh_url"
-        
-        if [ "$DRY_RUN" = true ]; then
-            log "DRYMODE" "Would run (in $repo_dir): $set_url_cmd"
-        else
-            debug_log "Running git remote set-url command"
-            (cd "$repo_dir" && git remote set-url origin "$ssh_url")
-            log "INFO" "Remote URL updated successfully for $(basename "$repo_dir")"
-        fi
-    done
+	log "INFO" "Checking git remote URLs"
+
+	# Define repositories: directory|ssh_url (using | as separator to avoid conflict with : in SSH URLs)
+	local repos=(
+		"${HOME}/code/dotfiles/nix|git@git.razgriz.wtf:laughingman-hass/dotfiles-nix.git"
+		"${HOME}/code/dotfiles/nvim|git@git.razgriz.wtf:laughingman-hass/dotfiles-nvim.git"
+	)
+
+	for repo_entry in "${repos[@]}"; do
+		local repo_dir="${repo_entry%%|*}"
+		local ssh_url="${repo_entry##*|}"
+
+		debug_log "Checking git remote for: $repo_dir"
+
+		# Check if directory exists and is a git repository
+		if [ ! -d "$repo_dir" ] || [ ! -d "$repo_dir/.git" ]; then
+			debug_log "Repository not found or not a git repo: $repo_dir, skipping"
+			continue
+		fi
+
+		# Get current remote URL
+		set +e
+		local current_url
+		current_url=$(cd "$repo_dir" && git remote get-url origin 2>/dev/null)
+		local git_check=$?
+		set -e
+
+		if [ $git_check -ne 0 ]; then
+			log "WARN" "Failed to get remote URL for $repo_dir, skipping"
+			debug_log "git remote get-url failed for $repo_dir"
+			continue
+		fi
+
+		debug_log "Current remote URL: $current_url"
+		debug_log "Target SSH URL: $ssh_url"
+
+		# Check if remote URL is already set to SSH URL (idempotent check)
+		if [ "$current_url" = "$ssh_url" ]; then
+			log "WARN" "Remote URL already set to SSH for $(basename "$repo_dir"), skipping"
+			debug_log "Remote URL matches target SSH URL"
+			continue
+		fi
+
+		log "INFO" "Updating remote URL to SSH for $(basename "$repo_dir")"
+
+		local set_url_cmd="git remote set-url origin $ssh_url"
+
+		if [ "$DRY_RUN" = true ]; then
+			log "DRYMODE" "Would run (in $repo_dir): $set_url_cmd"
+		else
+			debug_log "Running git remote set-url command"
+			(cd "$repo_dir" && git remote set-url origin "$ssh_url")
+			log "INFO" "Remote URL updated successfully for $(basename "$repo_dir")"
+		fi
+	done
 }
 
 # Function to initialize jj (Jujutsu) for repositories
 init_jj_repos() {
-    log "INFO" "Checking jj initialization status"
-    
-    # Check if jj command is available
-    set +e
-    command -v jj >/dev/null 2>&1
-    local jj_available=$?
-    set -e
-    
-    if [ $jj_available -ne 0 ]; then
-        log "WARN" "jj command not available, skipping jj initialization"
-        debug_log "jj command not found in PATH"
-        return 0
-    fi
-    
-    # Define repositories to initialize
-    local repos=(
-        "${HOME}/code/dotfiles/nix"
-        "${HOME}/code/dotfiles/nvim"
-    )
-    
-    for repo_dir in "${repos[@]}"; do
-        debug_log "Checking jj initialization for: $repo_dir"
-        
-        # Check if directory exists and is a git repository
-        if [ ! -d "$repo_dir" ] || [ ! -d "$repo_dir/.git" ]; then
-            debug_log "Repository not found or not a git repo: $repo_dir, skipping"
-            continue
-        fi
-        
-        # Check if jj is already initialized (idempotent check)
-        # jj creates a .jj directory when initialized
-        if [ -d "$repo_dir/.jj" ]; then
-            log "WARN" "jj already initialized for $(basename "$repo_dir"), skipping"
-            debug_log ".jj directory found in $repo_dir"
-            continue
-        fi
-        
-        log "INFO" "Initializing jj for $(basename "$repo_dir")"
-        
-        local jj_init_cmd="jj git init --colocate"
-        
-        if [ "$DRY_RUN" = true ]; then
-            log "DRYMODE" "Would run (in $repo_dir): $jj_init_cmd"
-        else
-            debug_log "Running jj git init command"
-            (cd "$repo_dir" && jj git init --colocate)
-            log "INFO" "jj initialized successfully for $(basename "$repo_dir")"
-        fi
-    done
+	log "INFO" "Checking jj initialization status"
+
+	# Check if jj command is available
+	set +e
+	command -v jj >/dev/null 2>&1
+	local jj_available=$?
+	set -e
+
+	if [ $jj_available -ne 0 ]; then
+		log "WARN" "jj command not available, skipping jj initialization"
+		debug_log "jj command not found in PATH"
+		return 0
+	fi
+
+	# Define repositories to initialize
+	local repos=(
+		"${HOME}/code/dotfiles/nix"
+		"${HOME}/code/dotfiles/nvim"
+	)
+
+	for repo_dir in "${repos[@]}"; do
+		debug_log "Checking jj initialization for: $repo_dir"
+
+		# Check if directory exists and is a git repository
+		if [ ! -d "$repo_dir" ] || [ ! -d "$repo_dir/.git" ]; then
+			debug_log "Repository not found or not a git repo: $repo_dir, skipping"
+			continue
+		fi
+
+		# Check if jj is already initialized (idempotent check)
+		# jj creates a .jj directory when initialized
+		if [ -d "$repo_dir/.jj" ]; then
+			log "WARN" "jj already initialized for $(basename "$repo_dir"), skipping"
+			debug_log ".jj directory found in $repo_dir"
+			continue
+		fi
+
+		log "INFO" "Initializing jj for $(basename "$repo_dir")"
+
+		local jj_init_cmd="jj git init --colocate"
+
+		if [ "$DRY_RUN" = true ]; then
+			log "DRYMODE" "Would run (in $repo_dir): $jj_init_cmd"
+		else
+			debug_log "Running jj git init command"
+			(cd "$repo_dir" && jj git init --colocate)
+			log "INFO" "jj initialized successfully for $(basename "$repo_dir")"
+		fi
+	done
 }
 
 # Function to install custom fonts
 install_fonts() {
-    local repo_url="git@git.razgriz.wtf:laughingman-hass/font-operator-mono.git"
-    local dest_dir="${HOME}/code/font-operator-mono"
-    local fonts_dir="${dest_dir}/nerd-operator"
-    
-    log "INFO" "Checking font repository status"
-    debug_log "Checking if font repository exists"
-    debug_log "Destination: $dest_dir"
-    
-    # Check if path exists and handle symlinks or repositories
-    if [ -L "$dest_dir" ]; then
-        log "WARN" "font-operator-mono destination is a symlink at $dest_dir, skipping clone"
-        debug_log "Symlink found at $dest_dir"
-    elif [ -d "$dest_dir" ]; then
-        if [ -d "$dest_dir/.git" ] || [ -d "$dest_dir/.jj" ]; then
-            log "WARN" "font-operator-mono repository already exists at $dest_dir, skipping clone"
-            debug_log "Repository found at $dest_dir"
-        else
-            log "ERROR" "Directory $dest_dir exists but is not a repository"
-            return 1
-        fi
-    else
-        log "INFO" "Cloning font repository using jj"
-        debug_log "Repository URL: $repo_url"
-        debug_log "Creating parent directory if needed"
-        
-        # Ensure parent directory exists
-        local parent_dir=$(dirname "$dest_dir")
-        if [ ! -d "$parent_dir" ]; then
-            log "INFO" "Creating parent directory: $parent_dir"
-            run_system_cmd mkdir -p "$parent_dir"
-        else
-            debug_log "Parent directory already exists: $parent_dir"
-        fi
-        
-        local clone_cmd="jj git clone $repo_url $dest_dir"
-        
-        if [ "$DRY_RUN" = true ]; then
-            log "DRYMODE" "Would run: $clone_cmd"
-        else
-            debug_log "Running jj git clone command"
-            set +e
-            jj git clone "$repo_url" "$dest_dir"
-            local clone_exit=$?
-            set -e
-            
-            if [ $clone_exit -ne 0 ]; then
-                log "ERROR" "Failed to clone font repository"
-                return 1
-            fi
-            
-            log "INFO" "Font repository cloned successfully"
-        fi
-    fi
-    
-    # Open font files if repository exists
-    if [ -d "$fonts_dir" ]; then
-        log "INFO" "Opening font files for installation"
-        debug_log "Fonts directory: $fonts_dir"
-        
-        # Check if any .otf files exist
-        set +e
-        local otf_files=$(find "$fonts_dir" -maxdepth 1 -name "*.otf" 2>/dev/null)
-        set -e
-        
-        if [ -z "$otf_files" ]; then
-            log "WARN" "No .otf files found in $fonts_dir"
-            debug_log "No font files to open"
-            return 0
-        fi
-        
-            debug_log "Found .otf files to open"
-        
-        local open_cmd="open ${fonts_dir}/*.otf"
-        
-        if [ "$DRY_RUN" = true ]; then
-            log "DRYMODE" "Would run: $open_cmd"
-        else
-            debug_log "Opening font files with macOS Font Book"
-            set +e
-            open "${fonts_dir}"/*.otf
-            local open_exit=$?
-            set -e
-            
-            if [ $open_exit -eq 0 ]; then
-                log "INFO" "Font files opened successfully. Please install them in Font Book."
-            else
-                log "ERROR" "Failed to open font files"
-                return 1
-            fi
-        fi
-    else
-        log "WARN" "Fonts directory not found: $fonts_dir"
-        debug_log "Directory does not exist, skipping font installation"
-    fi
+	local repo_url="git@git.razgriz.wtf:laughingman-hass/font-operator-mono.git"
+	local dest_dir="${HOME}/code/font-operator-mono"
+	local fonts_dir="${dest_dir}/nerd-operator"
+
+	log "INFO" "Checking font repository status"
+	debug_log "Checking if font repository exists"
+	debug_log "Destination: $dest_dir"
+
+	# Check if path exists and handle symlinks or repositories
+	if [ -L "$dest_dir" ]; then
+		log "WARN" "font-operator-mono destination is a symlink at $dest_dir, skipping clone"
+		debug_log "Symlink found at $dest_dir"
+	elif [ -d "$dest_dir" ]; then
+		if [ -d "$dest_dir/.git" ] || [ -d "$dest_dir/.jj" ]; then
+			log "WARN" "font-operator-mono repository already exists at $dest_dir, skipping clone"
+			debug_log "Repository found at $dest_dir"
+		else
+			log "ERROR" "Directory $dest_dir exists but is not a repository"
+			return 1
+		fi
+	else
+		log "INFO" "Cloning font repository using jj"
+		debug_log "Repository URL: $repo_url"
+		debug_log "Creating parent directory if needed"
+
+		# Ensure parent directory exists
+		local parent_dir=$(dirname "$dest_dir")
+		if [ ! -d "$parent_dir" ]; then
+			log "INFO" "Creating parent directory: $parent_dir"
+			run_system_cmd mkdir -p "$parent_dir"
+		else
+			debug_log "Parent directory already exists: $parent_dir"
+		fi
+
+		local clone_cmd="jj git clone $repo_url $dest_dir"
+
+		if [ "$DRY_RUN" = true ]; then
+			log "DRYMODE" "Would run: $clone_cmd"
+		else
+			debug_log "Running jj git clone command"
+			set +e
+			jj git clone "$repo_url" "$dest_dir"
+			local clone_exit=$?
+			set -e
+
+			if [ $clone_exit -ne 0 ]; then
+				log "ERROR" "Failed to clone font repository"
+				return 1
+			fi
+
+			log "INFO" "Font repository cloned successfully"
+		fi
+	fi
+
+	# Open font files if repository exists
+	if [ -d "$fonts_dir" ]; then
+		log "INFO" "Opening font files for installation"
+		debug_log "Fonts directory: $fonts_dir"
+
+		# Check if any .otf files exist
+		set +e
+		local otf_files=$(find "$fonts_dir" -maxdepth 1 -name "*.otf" 2>/dev/null)
+		set -e
+
+		if [ -z "$otf_files" ]; then
+			log "WARN" "No .otf files found in $fonts_dir"
+			debug_log "No font files to open"
+			return 0
+		fi
+
+		debug_log "Found .otf files to open"
+
+		local open_cmd="open ${fonts_dir}/*.otf"
+
+		if [ "$DRY_RUN" = true ]; then
+			log "DRYMODE" "Would run: $open_cmd"
+		else
+			debug_log "Opening font files with macOS Font Book"
+			set +e
+			open "${fonts_dir}"/*.otf
+			local open_exit=$?
+			set -e
+
+			if [ $open_exit -eq 0 ]; then
+				log "INFO" "Font files opened successfully. Please install them in Font Book."
+			else
+				log "ERROR" "Failed to open font files"
+				return 1
+			fi
+		fi
+	else
+		log "WARN" "Fonts directory not found: $fonts_dir"
+		debug_log "Directory does not exist, skipping font installation"
+	fi
 }
 
 # Function to get SSH keys from 1Password
 get_ssh_keys() {
-    log "INFO" "Checking 1Password CLI (op) configuration"
-    
-    # Check if op command is available
-    set +e
-    command -v op >/dev/null 2>&1
-    local op_available=$?
-    set -e
-    
-    if [ $op_available -ne 0 ]; then
-        log "WARN" "op command not available, skipping 1Password CLI configuration"
-        debug_log "op command not found in PATH"
-        return 0
-    fi
-    
-    debug_log "op command found, checking configuration status"
-    
-    # Check if op is configured by checking account list
-    set +e
-    local account_list_output
-    account_list_output=$(op account list 2>/dev/null)
-    local account_list_check=$?
-    set -e
-    
-    # Check if output is empty (needs configuration) or if command failed
-    if [ $account_list_check -ne 0 ] || [ -z "$account_list_output" ]; then
-        log "ERROR" "1Password CLI is not configured. Please integrate the op CLI via the 1Password app."
-        debug_log "op account list returned no output, needs configuration via 1Password app"
-        return 1
-    else
-        log "INFO" "1Password CLI is already configured"
-        debug_log "op account list returned output, already configured"
-        
-        # Check if any public keys already exist in ~/.ssh/
-        local ssh_dir="${HOME}/.ssh"
-        local existing_keys=0
-        
-        if [ -d "$ssh_dir" ]; then
-            set +e
-            existing_keys=$(find "$ssh_dir" -maxdepth 1 -name "*.pub" -type f 2>/dev/null | wc -l | tr -d '\n')
-            set -e
-        fi
-        
-        # If any public keys exist, skip all downloads
-        if [ "$existing_keys" -gt 0 ]; then
-            log "WARN" "Public keys already exist in ~/.ssh/, skipping key downloads"
-            debug_log "Found $existing_keys existing .pub file(s), skipping downloads"
-            return 0
-        fi
-        
-        # Define keys to download: op_item_id:filename
-        local keys=(
-            "43pcz6pj4carvzwvxxitolqhgy:aces.pub"
-            "z7txosu7d6bccuyjf3qt64jowu:raptor.pub"
-            "iuspp33pqwkuugccl7lb7sgpwq:opentofu.pub"
-            "hifgljllqz6pysscwwhzmybpue:phantom.pub"
-            "3lm45lu4o4coixlx6kko5fk5yy:github.pub"
-            "bk5ga4oozzskc4y3bywet4f5sm:gitea.pub"
-            "uazy3hexg5mq237gp4u2hiaetq:signing-key.pub"
-        )
-        
-        # Ensure .ssh directory exists
-        if [ ! -d "$ssh_dir" ]; then
-            log "INFO" "Creating ~/.ssh directory"
-            run_system_cmd mkdir -p "$ssh_dir"
-            run_system_cmd chmod 700 "$ssh_dir"
-        fi
-        
-        # Prompt for each key and download if confirmed
-        for key_entry in "${keys[@]}"; do
-            local op_item_id="${key_entry%%:*}"
-            local filename="${key_entry##*:}"
-            local ssh_key_file="${ssh_dir}/${filename}"
-            
-            # Prompt user if they want to download this key
-            if [ "$DRY_RUN" != "true" ]; then
-                log "INFO" "Do you want to download $filename? (y/n)"
-                read -r response
-                if [ "$response" != "y" ] && [ "$response" != "Y" ]; then
-                    log "INFO" "Skipping $filename download"
-                    debug_log "User declined to download $filename"
-                    continue
-                fi
-            else
-                log "DRYMODE" "Would prompt user for $filename download"
-            fi
-            
-            log "INFO" "Downloading $filename from 1Password"
-            debug_log "Fetching public key for item: $op_item_id"
-            
-            # Get the public key from 1Password
-            set +e
-            local public_key
-            public_key=$(op item get "$op_item_id" --fields 'public key' 2>/dev/null)
-            local op_get_check=$?
-            set -e
-            
-            if [ $op_get_check -ne 0 ] || [ -z "$public_key" ]; then
-                log "ERROR" "Failed to retrieve $filename from 1Password"
-                debug_log "op item get command failed or returned empty output for $op_item_id"
-                continue
-            fi
-            
-            # Write the public key to file
-            log "INFO" "Saving $filename to $ssh_key_file"
-            
-            if [ "$DRY_RUN" = true ]; then
-                log "DRYMODE" "Would write public key to $ssh_key_file"
-            else
-                debug_log "Writing public key to file"
-                echo "$public_key" > "$ssh_key_file"
-                run_system_cmd chmod 644 "$ssh_key_file"
-                log "INFO" "$filename saved successfully"
-            fi
-        done
-    fi
+	log "INFO" "Checking 1Password CLI (op) configuration"
+
+	# Check if op command is available
+	set +e
+	command -v op >/dev/null 2>&1
+	local op_available=$?
+	set -e
+
+	if [ $op_available -ne 0 ]; then
+		log "WARN" "op command not available, skipping 1Password CLI configuration"
+		debug_log "op command not found in PATH"
+		return 0
+	fi
+
+	debug_log "op command found, checking configuration status"
+
+	# Check if op is configured by checking account list
+	set +e
+	local account_list_output
+	account_list_output=$(op account list 2>/dev/null)
+	local account_list_check=$?
+	set -e
+
+	# Check if output is empty (needs configuration) or if command failed
+	if [ $account_list_check -ne 0 ] || [ -z "$account_list_output" ]; then
+		log "ERROR" "1Password CLI is not configured. Please integrate the op CLI via the 1Password app."
+		debug_log "op account list returned no output, needs configuration via 1Password app"
+		return 1
+	else
+		log "INFO" "1Password CLI is already configured"
+		debug_log "op account list returned output, already configured"
+
+		# Check if any public keys already exist in ~/.ssh/
+		local ssh_dir="${HOME}/.ssh"
+		local existing_keys=0
+
+		if [ -d "$ssh_dir" ]; then
+			set +e
+			existing_keys=$(find "$ssh_dir" -maxdepth 1 -name "*.pub" -type f 2>/dev/null | wc -l | tr -d '\n')
+			set -e
+		fi
+
+		# If any public keys exist, skip all downloads
+		if [ "$existing_keys" -gt 0 ]; then
+			log "WARN" "Public keys already exist in ~/.ssh/, skipping key downloads"
+			debug_log "Found $existing_keys existing .pub file(s), skipping downloads"
+			return 0
+		fi
+
+		# Define keys to download: op_item_id:filename
+		local keys=(
+			"43pcz6pj4carvzwvxxitolqhgy:aces.pub"
+			"z7txosu7d6bccuyjf3qt64jowu:raptor.pub"
+			"iuspp33pqwkuugccl7lb7sgpwq:opentofu.pub"
+			"hifgljllqz6pysscwwhzmybpue:phantom.pub"
+			"3lm45lu4o4coixlx6kko5fk5yy:github.pub"
+			"bk5ga4oozzskc4y3bywet4f5sm:gitea.pub"
+			"uazy3hexg5mq237gp4u2hiaetq:signing-key.pub"
+		)
+
+		# Ensure .ssh directory exists
+		if [ ! -d "$ssh_dir" ]; then
+			log "INFO" "Creating ~/.ssh directory"
+			run_system_cmd mkdir -p "$ssh_dir"
+			run_system_cmd chmod 700 "$ssh_dir"
+		fi
+
+		# Prompt for each key and download if confirmed
+		for key_entry in "${keys[@]}"; do
+			local op_item_id="${key_entry%%:*}"
+			local filename="${key_entry##*:}"
+			local ssh_key_file="${ssh_dir}/${filename}"
+
+			# Prompt user if they want to download this key
+			if [ "$DRY_RUN" != "true" ]; then
+				log "INFO" "Do you want to download $filename? (y/n)"
+				read -r response
+				if [ "$response" != "y" ] && [ "$response" != "Y" ]; then
+					log "INFO" "Skipping $filename download"
+					debug_log "User declined to download $filename"
+					continue
+				fi
+			else
+				log "DRYMODE" "Would prompt user for $filename download"
+			fi
+
+			log "INFO" "Downloading $filename from 1Password"
+			debug_log "Fetching public key for item: $op_item_id"
+
+			# Get the public key from 1Password
+			set +e
+			local public_key
+			public_key=$(op item get "$op_item_id" --fields 'public key' 2>/dev/null)
+			local op_get_check=$?
+			set -e
+
+			if [ $op_get_check -ne 0 ] || [ -z "$public_key" ]; then
+				log "ERROR" "Failed to retrieve $filename from 1Password"
+				debug_log "op item get command failed or returned empty output for $op_item_id"
+				continue
+			fi
+
+			# Write the public key to file
+			log "INFO" "Saving $filename to $ssh_key_file"
+
+			if [ "$DRY_RUN" = true ]; then
+				log "DRYMODE" "Would write public key to $ssh_key_file"
+			else
+				debug_log "Writing public key to file"
+				echo "$public_key" >"$ssh_key_file"
+				run_system_cmd chmod 644 "$ssh_key_file"
+				log "INFO" "$filename saved successfully"
+			fi
+		done
+	fi
 }
 
 # Function to restart the computer
 restart_computer() {
-    local restart_cmd="sudo shutdown -r +2sec"
-    
-    log "INFO" "Scheduling system restart in 2 seconds"
-    
-    if [ "$DRY_RUN" = true ]; then
-        log "DRYMODE" "Would run: $restart_cmd"
-        return 0
-    else
-        debug_log "Running restart command"
-        run_system_cmd sudo shutdown -r +2sec
-        log "INFO" "System restart scheduled"
-    fi
+	local restart_cmd="sudo shutdown -r +2sec"
+
+	log "INFO" "Scheduling system restart in 2 seconds"
+
+	if [ "$DRY_RUN" = true ]; then
+		log "DRYMODE" "Would run: $restart_cmd"
+		return 0
+	else
+		debug_log "Running restart command"
+		run_system_cmd sudo shutdown -r +2sec
+		log "INFO" "System restart scheduled"
+	fi
 }
 
 # Function to add SSH public key to authorized_keys idempotently
 add_ssh_key() {
-    log "INFO" "Checking SSH key configuration"
-    local ssh_key="$1"
-    local authorized_keys_file="${HOME}/.ssh/authorized_keys"
-    
-    debug_log "SSH key function called"
-    debug_log "Authorized keys file: $authorized_keys_file"
-    
-    # Ensure .ssh directory exists
-    if [ ! -d "${HOME}/.ssh" ]; then
-        log "INFO" "Creating ~/.ssh directory"
-        run_system_cmd mkdir -p "${HOME}/.ssh"
-        run_system_cmd chmod 700 "${HOME}/.ssh"
-    else
-        debug_log "~/.ssh directory already exists"
-    fi
-    
-    # Create authorized_keys file if it doesn't exist
-    if [ ! -f "${authorized_keys_file}" ]; then
-        log "INFO" "Creating authorized_keys file"
-        run_system_cmd touch "${authorized_keys_file}"
-        run_system_cmd chmod 600 "${authorized_keys_file}"
-    else
-        debug_log "authorized_keys file already exists"
-    fi
-    
-    # Check if key already exists (idempotent check)
-    # Normalize the key by removing leading/trailing whitespace for comparison
-    local normalized_key=$(echo "$ssh_key" | xargs)
-    debug_log "Checking if key exists in authorized_keys"
-    debug_log "Normalized key: ${normalized_key:0:50}..."
-    
-    if grep -Fxq "$normalized_key" "${authorized_keys_file}" 2>/dev/null; then
-        log "WARN" "SSH key already exists in authorized_keys, skipping"
-        debug_log "Key found in authorized_keys, skipping addition"
-        return 0
-    fi
-    
-    # Add the key
-    log "INFO" "Adding SSH public key to authorized_keys"
-    debug_log "Key not found, adding to authorized_keys"
-    append_to_file "${authorized_keys_file}" "$ssh_key"
-    log "INFO" "SSH key added successfully"
+	log "INFO" "Checking SSH key configuration"
+	local ssh_key="$1"
+	local authorized_keys_file="${HOME}/.ssh/authorized_keys"
+
+	debug_log "SSH key function called"
+	debug_log "Authorized keys file: $authorized_keys_file"
+
+	# Ensure .ssh directory exists
+	if [ ! -d "${HOME}/.ssh" ]; then
+		log "INFO" "Creating ~/.ssh directory"
+		run_system_cmd mkdir -p "${HOME}/.ssh"
+		run_system_cmd chmod 700 "${HOME}/.ssh"
+	else
+		debug_log "~/.ssh directory already exists"
+	fi
+
+	# Create authorized_keys file if it doesn't exist
+	if [ ! -f "${authorized_keys_file}" ]; then
+		log "INFO" "Creating authorized_keys file"
+		run_system_cmd touch "${authorized_keys_file}"
+		run_system_cmd chmod 600 "${authorized_keys_file}"
+	else
+		debug_log "authorized_keys file already exists"
+	fi
+
+	# Check if key already exists (idempotent check)
+	# Normalize the key by removing leading/trailing whitespace for comparison
+	local normalized_key=$(echo "$ssh_key" | xargs)
+	debug_log "Checking if key exists in authorized_keys"
+	debug_log "Normalized key: ${normalized_key:0:50}..."
+
+	if grep -Fxq "$normalized_key" "${authorized_keys_file}" 2>/dev/null; then
+		log "WARN" "SSH key already exists in authorized_keys, skipping"
+		debug_log "Key found in authorized_keys, skipping addition"
+		return 0
+	fi
+
+	# Add the key
+	log "INFO" "Adding SSH public key to authorized_keys"
+	debug_log "Key not found, adding to authorized_keys"
+	append_to_file "${authorized_keys_file}" "$ssh_key"
+	log "INFO" "SSH key added successfully"
 }
 
 # Main execution
 main() {
-    parse_args "$@"
-    
-    log "INFO" "Starting initialization script"
-    
-    # Infer or prompt for hostname if not provided
-    if [ -z "$HOSTNAME" ]; then
-        infer_and_set_hostname
-    else
-        # Validate provided hostname
-        if ! validate_hostname; then
-            log "ERROR" "Invalid hostname: $HOSTNAME"
-            local known_hosts=($(get_known_hostnames))
-            log "ERROR" "Known hostnames are: ${known_hosts[*]}"
-            exit 1
-        fi
-        debug_log "Using provided hostname: $HOSTNAME"
-    fi
-    debug_log "Debug mode enabled"
-    
-    if [ "$DRY_RUN" = true ]; then
-        log "INFO" "Dry-run mode enabled - no system changes will be made"
-    fi
-    
-    # Initialize restart flags
-    FILEVAULT_RESTART_NEEDED=0
-    NIX_BUILD_COMPLETED=0
-    
-    local public_key="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPO/w5WTaU0WcTLMXhM1OSdqzJ70+GdxnHQIhHklLK6s"
-    
-    if [ -z "$public_key" ]; then
-        log "ERROR" "Public key not configured. Please add your public key to the script."
-        exit 1
-    fi
-    
-    debug_log "Public key configured (first 50 chars): ${public_key:0:50}..."
-    
-    add_ssh_key "$public_key"
-    
-    install_nix
-    
-    ensure_git
-    
-    clone_dotfiles_nix
-    
-    clone_dotfiles_nvim
-    
-    enable_filevault
-    
-    # Restart computer if FileVault was enabled and encryption completed
-    # This must happen before build_nix_system to avoid filesystem issues
-    if [ "${FILEVAULT_RESTART_NEEDED:-0}" -eq 1 ]; then
-        restart_computer
-        # Script will exit here due to restart, so remaining steps will run after reboot
-        exit 0
-    fi
-    
-    # Build Nix system if hostname is provided and Nix is installed
-    # This will run after restart if FileVault was enabled, or immediately if not
-    if [ -n "$HOSTNAME" ]; then
-        # Check if Nix is installed before trying to use it
-        if [ -d "/nix" ]; then
-            restore_shell_configs
-            
-            check_nix_daemon
-            if [ $? -eq 0 ]; then
-                build_nix_system
-                
-                build_home
+	parse_args "$@"
 
-                # Restart if build actually completed (not skipped)
-                if [ "${NIX_BUILD_COMPLETED:-0}" -eq 1 ]; then
-                    log "INFO" "Nix system build completed, restarting before shell change"
-                    restart_computer
-                    # Script will exit here due to restart, shell change will run after reboot
-                    exit 0
-                fi
-                
-                # Change default shell to fish after system build
-                change_default_shell
-            else
-                log "ERROR" "Nix daemon check failed, skipping system build"
-            fi
-        else
-            debug_log "Nix not installed yet, skipping system build"
-        fi
-    else
-        debug_log "Hostname not provided, skipping Nix system build"
-    fi
+	log "INFO" "Starting initialization script"
 
-    install_rosetta
-    
-    install_mas_apps
-    
-    get_ssh_keys
-    
-    update_git_remotes
-    
-    init_jj_repos
-    
-    install_fonts
-    
-    log "INFO" "Initialization script completed"
+	# Infer or prompt for hostname if not provided
+	if [ -z "$HOSTNAME" ]; then
+		infer_and_set_hostname
+	else
+		# Validate provided hostname
+		if ! validate_hostname; then
+			log "ERROR" "Invalid hostname: $HOSTNAME"
+			local known_hosts=($(get_known_hostnames))
+			log "ERROR" "Known hostnames are: ${known_hosts[*]}"
+			exit 1
+		fi
+		debug_log "Using provided hostname: $HOSTNAME"
+	fi
+	debug_log "Debug mode enabled"
+
+	if [ "$DRY_RUN" = true ]; then
+		log "INFO" "Dry-run mode enabled - no system changes will be made"
+	fi
+
+	# Initialize restart flags
+	FILEVAULT_RESTART_NEEDED=0
+	NIX_BUILD_COMPLETED=0
+
+	local public_key="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPO/w5WTaU0WcTLMXhM1OSdqzJ70+GdxnHQIhHklLK6s"
+
+	if [ -z "$public_key" ]; then
+		log "ERROR" "Public key not configured. Please add your public key to the script."
+		exit 1
+	fi
+
+	debug_log "Public key configured (first 50 chars): ${public_key:0:50}..."
+
+	add_ssh_key "$public_key"
+
+	install_nix
+
+	ensure_git
+
+	clone_dotfiles_nix
+
+	clone_dotfiles_nvim
+
+	enable_filevault
+
+	# Restart computer if FileVault was enabled and encryption completed
+	# This must happen before build_nix_system to avoid filesystem issues
+	if [ "${FILEVAULT_RESTART_NEEDED:-0}" -eq 1 ]; then
+		restart_computer
+		# Script will exit here due to restart, so remaining steps will run after reboot
+		exit 0
+	fi
+
+	# Build Nix system if hostname is provided and Nix is installed
+	# This will run after restart if FileVault was enabled, or immediately if not
+	if [ -n "$HOSTNAME" ]; then
+		# Check if Nix is installed before trying to use it
+		if [ -d "/nix" ]; then
+			restore_shell_configs
+
+			check_nix_daemon
+			if [ $? -eq 0 ]; then
+				build_nix_system
+
+				# Restart if build actually completed (not skipped)
+				if [ "${NIX_BUILD_COMPLETED:-0}" -eq 1 ]; then
+					log "INFO" "Nix system build completed, restarting before shell change"
+					restart_computer
+					# Script will exit here due to restart, shell change will run after reboot
+					exit 0
+				fi
+
+				build_home
+
+				# Change default shell to fish after system build
+				change_default_shell
+			else
+				log "ERROR" "Nix daemon check failed, skipping system build"
+			fi
+		else
+			debug_log "Nix not installed yet, skipping system build"
+		fi
+	else
+		debug_log "Hostname not provided, skipping Nix system build"
+	fi
+
+	install_rosetta
+
+	install_mas_apps
+
+	get_ssh_keys
+
+	update_git_remotes
+
+	init_jj_repos
+
+	install_fonts
+
+	log "INFO" "Initialization script completed"
 }
 
 main "$@"
-
