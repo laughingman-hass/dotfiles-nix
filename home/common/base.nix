@@ -6,5 +6,10 @@
     home.stateVersion = "25.05";
 
     programs.home-manager.enable = true;
+
+    targets.darwin.defaults."com.apple.desktopservices" = {
+      DSDontWriteNetworkStores = true;
+      DSDontWriteUSBStores = true;
+    };
   };
 }
