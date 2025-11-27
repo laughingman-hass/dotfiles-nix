@@ -117,6 +117,7 @@ floating:
   - "com.cron.electron" # notion calendar
   - "com.dmitrynikolaev.numi" # numi
   - "com.superultra.Homerow" # homerow
+  - "com.ubnt.amplifi" # amplifi app
 
 mouse-swaps-windows: true
 mouse-resizes-windows: true
