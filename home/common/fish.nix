@@ -41,11 +41,6 @@ in
         direnv hook fish | source
       end
 
-      # mise
-      if type -q mise
-        mise activate fish | source
-      end
-
       # programming languages
       ## golang
       set --export GO111MODULE on

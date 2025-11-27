@@ -7,7 +7,6 @@
     fd
     fzf
     jq
-    mise
     pam-reattach
     ripgrep
     starship

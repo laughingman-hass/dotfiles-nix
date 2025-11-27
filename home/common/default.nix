@@ -23,11 +23,6 @@
       force = true;
     };
 
-    xdg.configFile."mise/config.toml" = {
-      source = config.lib.file.mkOutOfStoreSymlink "${config.dotfilesPath}/mise/config.toml";
-      force = true;
-    };
-
     xdg.configFile."nvim" = {
       source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/code/dotfiles/nvim";
       force = true;
