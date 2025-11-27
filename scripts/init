@@ -1098,6 +1098,104 @@ init_jj_repos() {
     done
 }
 
+# Function to install custom fonts
+install_fonts() {
+    local repo_url="git@git.razgriz.wtf:laughingman-hass/font-operator-mono.git"
+    local dest_dir="${HOME}/code/font-operator-mono"
+    local fonts_dir="${dest_dir}/nerd-operator"
+    
+    log "INFO" "Checking font repository status"
+    debug_log "Checking if font repository exists"
+    debug_log "Destination: $dest_dir"
+    
+    # Check if path exists and handle symlinks or repositories
+    if [ -L "$dest_dir" ]; then
+        log "WARN" "font-operator-mono destination is a symlink at $dest_dir, skipping clone"
+        debug_log "Symlink found at $dest_dir"
+    elif [ -d "$dest_dir" ]; then
+        if [ -d "$dest_dir/.git" ] || [ -d "$dest_dir/.jj" ]; then
+            log "WARN" "font-operator-mono repository already exists at $dest_dir, skipping clone"
+            debug_log "Repository found at $dest_dir"
+        else
+            log "ERROR" "Directory $dest_dir exists but is not a repository"
+            return 1
+        fi
+    else
+        log "INFO" "Cloning font repository using jj"
+        debug_log "Repository URL: $repo_url"
+        debug_log "Creating parent directory if needed"
+        
+        # Ensure parent directory exists
+        local parent_dir=$(dirname "$dest_dir")
+        if [ ! -d "$parent_dir" ]; then
+            log "INFO" "Creating parent directory: $parent_dir"
+            run_system_cmd mkdir -p "$parent_dir"
+        else
+            debug_log "Parent directory already exists: $parent_dir"
+        fi
+        
+        local clone_cmd="jj git clone $repo_url $dest_dir"
+        
+        if [ "$DRY_RUN" = true ]; then
+            log "DRYMODE" "Would run: $clone_cmd"
+        else
+            debug_log "Running jj git clone command"
+            set +e
+            jj git clone "$repo_url" "$dest_dir"
+            local clone_exit=$?
+            set -e
+            
+            if [ $clone_exit -ne 0 ]; then
+                log "ERROR" "Failed to clone font repository"
+                return 1
+            fi
+            
+            log "INFO" "Font repository cloned successfully"
+        fi
+    fi
+    
+    # Open font files if repository exists
+    if [ -d "$fonts_dir" ]; then
+        log "INFO" "Opening font files for installation"
+        debug_log "Fonts directory: $fonts_dir"
+        
+        # Check if any .otf files exist
+        set +e
+        local otf_files=$(find "$fonts_dir" -maxdepth 1 -name "*.otf" 2>/dev/null)
+        set -e
+        
+        if [ -z "$otf_files" ]; then
+            log "WARN" "No .otf files found in $fonts_dir"
+            debug_log "No font files to open"
+            return 0
+        fi
+        
+            debug_log "Found .otf files to open"
+        
+        local open_cmd="open ${fonts_dir}/*.otf"
+        
+        if [ "$DRY_RUN" = true ]; then
+            log "DRYMODE" "Would run: $open_cmd"
+        else
+            debug_log "Opening font files with macOS Font Book"
+            set +e
+            open "${fonts_dir}"/*.otf
+            local open_exit=$?
+            set -e
+            
+            if [ $open_exit -eq 0 ]; then
+                log "INFO" "Font files opened successfully. Please install them in Font Book."
+            else
+                log "ERROR" "Failed to open font files"
+                return 1
+            fi
+        fi
+    else
+        log "WARN" "Fonts directory not found: $fonts_dir"
+        debug_log "Directory does not exist, skipping font installation"
+    fi
+}
+
 # Function to get SSH keys from 1Password
 get_ssh_keys() {
     log "INFO" "Checking 1Password CLI (op) configuration"
@@ -1377,6 +1475,8 @@ main() {
     update_git_remotes
     
     init_jj_repos
+    
+    install_fonts
     
     log "INFO" "Initialization script completed"
 }
