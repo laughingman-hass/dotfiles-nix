@@ -47,7 +47,7 @@ in
     '';
     shellAliases = {
       ssh = "TERM=xterm-256color command ssh";
-      rebuild = "nh darwin switch";
+      resys = "nh darwin switch";
       rehome = "nh home switch";
     };
     plugins = [
