@@ -1497,6 +1497,8 @@ main() {
 			if [ $? -eq 0 ]; then
 				build_nix_system
 
+				build_home
+
 				# Restart if build actually completed (not skipped)
 				if [ "${NIX_BUILD_COMPLETED:-0}" -eq 1 ]; then
 					log "INFO" "Nix system build completed, restarting before shell change"
@@ -1504,8 +1506,6 @@ main() {
 					# Script will exit here due to restart, shell change will run after reboot
 					exit 0
 				fi
-
-				build_home
 
 				# Change default shell to fish after system build
 				change_default_shell
