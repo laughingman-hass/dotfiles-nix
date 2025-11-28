@@ -21,10 +21,12 @@ in
       set -U fish_greeting
       ulimit -n unlimited
 
-        set --export NH_FLAKE ${homePath}/code/dotfiles/nix
-        set --export CDPATH . $HOME $HOME/code $HOME/.config
-        set --export EDITOR nvim
-        set --export VISUAL nvim
+      set --export NH_FLAKE ${homePath}/code/dotfiles/nix
+      set --export CDPATH . $HOME $HOME/code $HOME/.config
+      set --export EDITOR nvim
+      set --export VISUAL nvim
+
+      fish_config theme choose 'Catppuccin Mocha'
 
       # nix store path
       if test -d /run/current-system/sw/bin
