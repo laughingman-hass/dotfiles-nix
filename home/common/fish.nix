@@ -11,7 +11,7 @@ let
     owner = "catppuccin";
     repo = "fish";
     rev = "main";
-    sha256 = "sha256-Oc0emnIUI4LV7QJLs4B2/FQtCFewRFVp7EDv8GawFsA=";
+    sha256 = "sha256-KD/sWXSXYVlV+n7ft4vKFYpIMBB3PSn6a6jz+ZIMZvQ=";
   };
 in
 {
