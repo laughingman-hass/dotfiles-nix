@@ -9,5 +9,6 @@
   imports = [
     ../common/core
     ../common/workstation
+    ../common/personal.nix
   ];
 }
