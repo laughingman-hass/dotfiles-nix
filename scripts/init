@@ -1490,7 +1490,7 @@ main() {
 	# This will run after restart if FileVault was enabled, or immediately if not
 	if [ -n "$HOSTNAME" ]; then
 		# Check if Nix is installed before trying to use it
-		if [ -d "/nix" ]; then
+		if [ -f "/nix/var/nix/profiles/default/bin/nix" ]; then
 			restore_shell_configs
 
 			check_nix_daemon
