@@ -911,16 +911,16 @@ install_mas_apps() {
 		log "INFO" "Checking Xcode installation status"
 		debug_log "xcodes command found, checking for existing installations"
 
-		# Check if Xcode is already installed
+		# Check if Xcode is already installed by looking for Xcode*.app in /Applications
 		set +e
-		local installed_output
-		installed_output=$(xcodes installed 2>/dev/null)
-		local installed_check=$?
+		local xcode_apps
+		xcode_apps=$(find /Applications -maxdepth 1 -name "Xcode*.app" -type d 2>/dev/null)
+		local xcode_check=$?
 		set -e
 
-		if [ $installed_check -eq 0 ] && [ -n "$installed_output" ]; then
+		if [ $xcode_check -eq 0 ] && [ -n "$xcode_apps" ]; then
 			log "WARN" "Xcode is already installed, skipping installation"
-			debug_log "Existing Xcode installation found: $installed_output"
+			debug_log "Existing Xcode installation found: $xcode_apps"
 		else
 			log "INFO" "Installing latest Xcode"
 			debug_log "No existing Xcode installation found, proceeding with installation"
