@@ -2,8 +2,9 @@
 {
   homebrew = {
     casks = [
-      "docker"
+      "cursor"
       "datagrip"
+      "docker"
       "goland"
       "insomnia"
     ];
