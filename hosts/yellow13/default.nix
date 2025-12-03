@@ -3,6 +3,8 @@
   homebrew = {
     casks = [
       "1password"
+      "nordvpn"
+      "notion"
     ];
   };
 
