@@ -5,6 +5,7 @@
       "1password"
       "nordvpn"
       "notion"
+      "plex"
     ];
   };
 
