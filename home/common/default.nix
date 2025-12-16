@@ -33,6 +33,11 @@
       force = true;
     };
 
+    xdg.configFile."ubersicht" = {
+      source = config.lib.file.mkOutOfStoreSymlink "${config.dotfilesPath}/ubersicht";
+      force = true;
+    };
+
     xdg.configFile."zellij/config.kdl" = {
       source = config.lib.file.mkOutOfStoreSymlink "${config.dotfilesPath}/zellij/config.kdl";
       force = true;

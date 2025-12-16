@@ -5,5 +5,6 @@
     "ghostty"
     "paste"
     "zen"
+    "ubersicht"
   ];
 }
