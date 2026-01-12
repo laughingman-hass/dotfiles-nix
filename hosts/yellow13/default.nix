@@ -6,6 +6,10 @@
       "nordvpn"
       "notion"
       "plex"
+      "permute"
+      "signal"
+      "zoom"
+      "loom"
     ];
   };
 

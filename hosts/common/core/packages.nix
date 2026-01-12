@@ -15,6 +15,9 @@
     tree-sitter
     zellij
 
+    slidev-cli
+    devenv
+
     inputs.fenix.packages.${pkgs.system}.latest.toolchain
 
     inputs.neovim-nightly-overlay.packages.${pkgs.system}.default
