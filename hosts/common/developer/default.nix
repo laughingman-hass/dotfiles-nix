@@ -5,5 +5,6 @@
     ./formatters.nix
     ./language-servers.nix
     ./debuggers.nix
+    ./toolchains.nix
   ];
 }
