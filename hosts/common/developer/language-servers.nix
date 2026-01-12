@@ -7,5 +7,7 @@
     nil
     tinymist
     typescript-language-server
+
+    websocat
   ];
 }
