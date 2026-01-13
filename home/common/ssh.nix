@@ -6,7 +6,7 @@
     matchBlocks = {
       "*" = {
         forwardAgent = false;
-        addKeysToAgent = "no";
+        addKeysToAgent = "yes";
         compression = false;
         serverAliveInterval = 0;
         serverAliveCountMax = 3;
@@ -24,6 +24,7 @@
 
     includes = [
       "${configVars.hostname}.config"
+      "~/.ssh/1Password/config"
     ];
   };
 
