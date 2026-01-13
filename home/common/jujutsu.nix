@@ -1,4 +1,4 @@
-{ config, ... }:
+{ config, configVars, ... }:
 {
   programs.jujutsu = {
     enable = true;
@@ -15,7 +15,7 @@
   };
 
   xdg.configFile."jj/conf.d/signing.toml" = {
-    source = config.lib.file.mkOutOfStoreSymlink "${config.dotfilesPath}/jujutsu/signing.toml";
+    source = config.lib.file.mkOutOfStoreSymlink "${config.dotfilesPath}/jujutsu/${configVars.hostname}.toml";
     force = true;
   };
 }
