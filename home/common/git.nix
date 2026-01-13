@@ -1,4 +1,9 @@
-{ lib, ... }:
+{
+  lib,
+  config,
+  configVars,
+  ...
+}:
 {
   programs.git = {
     enable = true;
@@ -47,5 +52,10 @@
         name = "Hass Khalid";
       };
     };
+    includes = [ { path = "~/.config/git/${configVars.hostname}.config"; } ];
+  };
+
+  xdg.configFile."git/${configVars.hostname}.config" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${config.dotfilesPath}/git/${configVars.hostname}.config";
   };
 }
