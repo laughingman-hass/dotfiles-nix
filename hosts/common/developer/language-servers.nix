@@ -1,4 +1,4 @@
-{ pkgs, myPkgs, ... }:
+{ pkgs, ... }:
 {
   environment.systemPackages = with pkgs; [
     gopls
