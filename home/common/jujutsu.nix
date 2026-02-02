@@ -17,6 +17,18 @@
         log = "present(@) | ancestors(immutable_heads().., 10) | present(trunk())";
       };
 
+      revet-aliases = {
+        "immutable_heads()" = "all() & ~mine()";
+      };
+
+      git = {
+        fetch = [
+          "main"
+          "glob:hass/*"
+        ];
+        push = "main";
+      };
+
       signing = {
         key = "~/.ssh/signing.pub";
         behavior = "own";
