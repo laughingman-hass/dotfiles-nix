@@ -26,4 +26,9 @@
       };
     };
   };
+
+  xdg.configFile."jj/conf.d/${configVars.hostname}.toml" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${config.dotfilesPath}/jujutsu/${configVars.hostname}.toml";
+    force = true;
+  };
 }
