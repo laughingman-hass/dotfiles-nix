@@ -574,7 +574,7 @@ check_nix_daemon() {
 
 	# Try to check daemon status
 	set +e
-	"$nix_cmd" --extra-experimental-features nix-command store info >/dev/null 2>&1
+	"$nix_cmd" --extra-experimental-features nix-command store ping >/dev/null 2>&1
 	local daemon_status=$?
 	set -e
 
@@ -600,7 +600,7 @@ check_nix_daemon() {
 	while [ $check_count -lt $max_checks ]; do
 		sleep $check_interval
 		set +e
-		"$nix_cmd" --extra-experimental-features nix-command store info >/dev/null 2>&1
+		"$nix_cmd" --extra-experimental-features nix-command store ping >/dev/null 2>&1
 		daemon_status=$?
 		set -e
 
