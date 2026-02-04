@@ -3,7 +3,10 @@
   programs.jujutsu = {
     enable = true;
     settings = {
-      user.name = "Hass Khalid";
+      user = {
+        name = "Hass Khalid";
+        email = "me@razgriz.io";
+      };
 
       ui = {
         default-command = "log";
@@ -15,7 +18,7 @@
       };
 
       signing = {
-        key = "~/.ssh/signing-key.pub";
+        key = "~/.ssh/signing.pub";
         behavior = "own";
         backend = "ssh";
 
@@ -27,8 +30,8 @@
     };
   };
 
-  xdg.configFile."jj/conf.d/${configVars.hostname}.toml" = {
-    source = config.lib.file.mkOutOfStoreSymlink "${config.dotfilesPath}/jujutsu/${configVars.hostname}.toml";
+  xdg.configFile."jj/conf.d/signing.toml" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${config.dotfilesPath}/jujutsu/signing.toml";
     force = true;
   };
 }

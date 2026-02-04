@@ -1,0 +1,13 @@
+[[--scope]]
+--when.repositories = ["~/code/1password"]
+[--scope.user]
+email = "hass.khalid@agilebits.com"
+[--scope.signing]
+key = "~/.ssh/op-github-signing.pub"
+
+[[--scope]]
+--when.repositories = ["~/code/1password-gl"]
+[--scope.user]
+email = "hass.khalid@agilebits.com"
+[--scope.signing]
+key = "~/.ssh/gitlab.pub"

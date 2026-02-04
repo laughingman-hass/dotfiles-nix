@@ -17,5 +17,5 @@
     }
   ];
 
-  programs.jujutsu.settings.user.email = "hass.khalid@agilebits.com";
+  # programs.jujutsu.settings.user.email = "hass.khalid@agilebits.com";
 }
